@@ -1,3 +1,5 @@
+> Cópia pessoal da versão de 26/12/2026. O app à venda fica no repositório `gibiteca`. As duas usam o mesmo Supabase, e a estante daqui fica no R2 pessoal.
+
 # HQverso 📚
 
 Antes se chamava Gibiteca. O repositório, o bucket do R2, o projeto no Supabase e as chaves guardadas no aparelho (`gibiteca.*`) mantêm o nome antigo de propósito: trocar as chaves deslogaria o usuário e apagaria o que está salvo offline.

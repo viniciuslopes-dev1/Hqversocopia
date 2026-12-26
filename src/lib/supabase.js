@@ -1,6 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 
-const LS_KEY = 'gibiteca.supabase';
+const LS_KEY = 'hqcopia.supabase';
 
 // Projeto "gibiteca" no Supabase. A chave publicável é feita para ficar no navegador;
 // quem protege os dados são as regras RLS (cada usuário só vê as próprias HQs).
@@ -34,7 +34,7 @@ export function sb() {
   const cfg = getConfig();
   if (!cfg) return null;
   client = createClient(cfg.url, cfg.key, {
-    auth: { persistSession: true, autoRefreshToken: true, storageKey: 'gibiteca.auth' },
+    auth: { persistSession: true, autoRefreshToken: true, storageKey: 'hqcopia.auth' },
   });
   return client;
 }

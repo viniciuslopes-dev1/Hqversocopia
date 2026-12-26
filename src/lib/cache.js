@@ -1,8 +1,8 @@
 // Guarda as HQs baixadas no próprio iPhone (IndexedDB) para abrir rápido e ler offline.
 import { createStore, get, set, del, keys, clear } from 'idb-keyval';
 
-const files = createStore('gibiteca-files', 'files');
-const misc = createStore('gibiteca-misc', 'misc');
+const files = createStore('hqcopia-files', 'files');
+const misc = createStore('hqcopia-misc', 'misc');
 
 export const getCachedFile = (id) => get(id, files);
 export const setCachedFile = (id, blob) => set(id, blob, files).catch(() => {});

@@ -1,22 +1,12 @@
 // Acesso às HQs no Supabase (tabela comics + bucket comics)
-import * as tus from 'tus-js-client';
-import { sb, BUCKET, getConfig } from './supabase.js';
+import { sb, BUCKET } from './supabase.js';
 import { openBook, makeCover, sniffFormat } from './formats.js';
 import { parseFileName } from './meta.js';
 import { setCachedFile, removeCachedFile, getCachedFile } from './cache.js';
 
 // ---------- Cloudflare R2 (arquivos grandes), via Edge Function "r2" ----------
-let r2Status = null;
-export async function r2Configured() {
-  if (r2Status !== null) return r2Status;
-  try {
-    const { data } = await sb().functions.invoke('r2', { body: { action: 'status' } });
-    r2Status = !!data?.configured;
-  } catch { r2Status = false; }
-  return r2Status;
-}
-async function r2Sign(action, keys) {
-  const { data, error } = await sb().functions.invoke('r2', { body: { action, keys } });
+async function r2(action, body) {
+  const { data, error } = await sb().functions.invoke('r2', { body: { action, ...body } });
   if (error) {
     let msg = error.message;
     try { msg = (await error.context.json()).error || msg; } catch { /* sem corpo */ }
@@ -24,6 +14,7 @@ async function r2Sign(action, keys) {
   }
   return data;
 }
+const r2Sign = (action, keys) => r2(action, { keys });
 function putWithProgress(url, blob, contentType, onProgress) {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
@@ -109,8 +100,7 @@ export async function updateComic(id, patch, current) {
 
 export async function deleteComic(comic) {
   if (comic.storage === 'r2') {
-    await r2Sign('delete', [comic.file_path]);
-    if (comic.cover_path) await sb().storage.from(BUCKET).remove([comic.cover_path]);
+    await r2Sign('delete', [comic.file_path]); // apaga também a capa e a linha em comics
   } else {
     const parts = Array.from({ length: comic.file_parts || 1 }, (_, i) => partPath(comic.file_path, i));
     const paths = [...parts, comic.cover_path].filter(Boolean);
@@ -122,7 +112,7 @@ export async function deleteComic(comic) {
 }
 
 // ---------- capas: URLs assinadas guardadas por alguns dias ----------
-const COVER_KEY = 'gibiteca.covers';
+const COVER_KEY = 'hqcopia.covers';
 let coverCache = (() => { try { return JSON.parse(localStorage.getItem(COVER_KEY) || '{}'); } catch { return {}; } })();
 const COVER_TTL = 60 * 60 * 24 * 7; // 7 dias
 
@@ -180,38 +170,8 @@ export async function downloadComic(comic, onProgress) {
 }
 
 // ---------- upload ----------
-function tusUpload(file, objectName, contentType, onProgress) {
-  return new Promise(async (resolve, reject) => {
-    const { data: { session } } = await sb().auth.getSession();
-    const { url, key } = getConfig();
-    const projectRef = new URL(url).hostname.split('.')[0];
-    const endpoint = url.includes('.supabase.co')
-      ? `https://${projectRef}.storage.supabase.co/storage/v1/upload/resumable`
-      : `${url}/storage/v1/upload/resumable`;
-    const upload = new tus.Upload(file, {
-      endpoint,
-      retryDelays: [0, 1000, 3000, 5000, 10000],
-      headers: { authorization: `Bearer ${session.access_token}`, apikey: key, 'x-upsert': 'true' },
-      uploadDataDuringCreation: true,
-      removeFingerprintOnSuccess: true,
-      metadata: { bucketName: BUCKET, objectName, contentType, cacheControl: '3600' },
-      chunkSize: 6 * 1024 * 1024, // exigido pelo Supabase
-      onError: reject,
-      onProgress: (sent, total) => onProgress?.(sent / total),
-      onSuccess: () => resolve(objectName),
-    });
-    upload.findPreviousUploads().then((prev) => {
-      if (prev.length) upload.resumeFromPreviousUpload(prev[0]);
-      upload.start();
-    });
-  });
-}
-
-const CT = { cbz: 'application/vnd.comicbook+zip', cbr: 'application/vnd.comicbook-rar', cb7: 'application/x-cb7', cbt: 'application/x-cbt', pdf: 'application/pdf' };
-
 // Envia uma HQ: lê, gera capa, conta páginas, sobe arquivo e capa, cria o registro.
 export async function uploadComic(file, onStep) {
-  const { data: { user } } = await sb().auth.getUser();
   onStep?.({ step: 'Lendo arquivo…', progress: 0 });
   const format = await sniffFormat(file, file.name);
   if (!format) throw new Error('Formato não suportado');
@@ -223,53 +183,30 @@ export async function uploadComic(file, onStep) {
 
   const id = crypto.randomUUID();
   const ext = file.name.split('.').pop().toLowerCase();
-  const filePath = `${user.id}/${id}/comic.${SAFE_EXT.has(ext) ? ext : format}`;
-  const coverPath = `${user.id}/${id}/cover.jpg`;
+  // pessoal: a HQ vai para o R2 da estante pessoal, não para o do app à venda
+  const { url, contentType, filePath } = await r2('put', { comicId: id, ext: SAFE_EXT.has(ext) ? ext : format, size: file.size, pessoal: true });
+  const coverPath = filePath.replace(/[^/]+$/, 'cover.jpg');
+  try {
+    await putWithProgress(url, file, contentType, (p) => onStep?.({ step: 'Enviando…', progress: p }));
+    onStep?.({ step: 'Salvando…', progress: 1 });
+    await r2('confirm', { comicId: id });
+    const up = await sb().storage.from(BUCKET).upload(coverPath, cover, { contentType: 'image/jpeg', upsert: true });
+    if (up.error) throw up.error;
 
-  const useR2 = await r2Configured();
-  let parts = 1;
-  if (useR2) {
-    const { urls } = await r2Sign('put', [filePath]);
-    await putWithProgress(urls[0], file, CT[format], (p) => onStep?.({ step: 'Enviando…', progress: p }));
-  } else {
-    parts = Math.max(1, Math.ceil(file.size / PART_SIZE));
-    for (let i = 0; i < parts; i++) {
-      const slice = parts === 1 ? file : file.slice(i * PART_SIZE, Math.min(file.size, (i + 1) * PART_SIZE));
-      await tusUpload(slice, partPath(filePath, i), parts === 1 ? CT[format] : 'application/octet-stream',
-        (p) => onStep?.({ step: parts > 1 ? `Enviando parte ${i + 1}/${parts}…` : 'Enviando…', progress: (i + p) / parts }));
-    }
+    const meta = parseFileName(file.name);
+    const { data, error } = await sb().from('comics').insert({
+      id, title: meta.title, series: meta.series, issue: meta.issue, year: meta.year,
+      format, storage: 'r2', file_path: filePath, cover_path: coverPath, file_size: file.size, page_count: pageCount,
+    }).select().single();
+    if (error) throw error;
+    await setCachedFile(id, file);
+    onStep?.({ step: 'Pronto', progress: 1 });
+    return data;
+  } catch (e) {
+    // se a HQ entrou na estante e só a resposta se perdeu, o servidor avisa e nada é apagado
+    const undo = await r2('cancel', { comicId: id }).catch(() => null);
+    if (undo?.kept) return getComic(id);
+    throw e;
   }
-  onStep?.({ step: 'Salvando…', progress: 1 });
-  const up = await sb().storage.from(BUCKET).upload(coverPath, cover, { contentType: 'image/jpeg', upsert: true });
-  if (up.error) throw up.error;
-
-  const meta = parseFileName(file.name);
-  const { data, error } = await sb().from('comics').insert({
-    id, title: meta.title, series: meta.series, issue: meta.issue, year: meta.year,
-    format, storage: useR2 ? 'r2' : 'supabase', file_path: filePath, file_parts: parts, cover_path: coverPath, file_size: file.size, page_count: pageCount,
-  }).select().single();
-  if (error) throw error;
-  await setCachedFile(id, file);
-  onStep?.({ step: 'Pronto', progress: 1 });
-  return data;
 }
 const SAFE_EXT = new Set(['cbz', 'cbr', 'cb7', 'cbt', 'pdf', 'zip', 'rar', '7z', 'tar']);
-
-// Move para o R2 as HQs que ainda estão no storage do Supabase
-export async function migrateToR2(onStep) {
-  if (!(await r2Configured())) throw new Error('O R2 ainda não está configurado.');
-  const list = (await listComics()).filter((c) => c.storage !== 'r2');
-  let done = 0;
-  for (const c of list) {
-    onStep?.({ done, total: list.length, title: c.title });
-    const blob = (await getCachedFile(c.id)) || (await downloadComic(c));
-    const { urls } = await r2Sign('put', [c.file_path]);
-    await putWithProgress(urls[0], blob, CT[c.format] || 'application/octet-stream');
-    await updateComic(c.id, { storage: 'r2', file_parts: 1 });
-    const old = Array.from({ length: c.file_parts || 1 }, (_, i) => partPath(c.file_path, i));
-    await sb().storage.from(BUCKET).remove(old);
-    done++;
-  }
-  onStep?.({ done, total: list.length });
-  return done;
-}
