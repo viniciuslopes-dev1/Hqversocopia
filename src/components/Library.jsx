@@ -140,7 +140,7 @@ export default function Library({ route }) {
     <header className="topbar">
       {view !== 'home' ? (
         <button className="icon-btn" onClick={() => go(back)} aria-label="Voltar"><IconBack /></button>
-      ) : <h1 className="brand"><img src="icons/icon-192.png" alt="" /><span>Gibiteca</span></h1>}
+      ) : <h1 className="brand"><img src="logo.svg" alt="HQverso" /></h1>}
       {heading && (
         <div className={'topbar-heading' + (view === 'collection' && !scrolled ? ' faded' : '')}>
           {view === 'arc' && <small>{colName}</small>}

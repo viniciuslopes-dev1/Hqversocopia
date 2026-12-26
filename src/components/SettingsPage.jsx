@@ -35,7 +35,7 @@ export default function SettingsPage({ session }) {
         {!standalone && (
           <section className="card-box install">
             <h3>Instalar no iPhone</h3>
-            <p className="muted">No Safari, toque em <b>Compartilhar</b> (o quadrado com a seta) e depois em <b>Adicionar à Tela de Início</b>. A Gibiteca abre em tela cheia, como um app.</p>
+            <p className="muted">No Safari, toque em <b>Compartilhar</b> (o quadrado com a seta) e depois em <b>Adicionar à Tela de Início</b>. O HQverso abre em tela cheia, como um app.</p>
           </section>
         )}
         <section className="card-box">
@@ -59,7 +59,7 @@ export default function SettingsPage({ session }) {
           <button className="btn block" onClick={() => sb().auth.signOut()}>Sair</button>
           {!getConfig()?.fromEnv && <button className="btn ghost block" onClick={() => { clearConfig(); location.reload(); }}>Trocar projeto Supabase</button>}
         </section>
-        <p className="muted small center">Gibiteca · CBZ, CBR, CB7, CBT e PDF</p>
+        <p className="muted small center">HQverso · CBZ, CBR, CB7, CBT e PDF</p>
       </div>
     </div>
   );
