@@ -79,3 +79,15 @@ create policy "comics bucket: dono apaga" on storage.objects for delete
 -- 4) Estante compartilhada (somente leitura) e progresso por usuário ---------
 -- Veja a migração "shared_library_progress": tabelas library_members e comic_progress,
 -- função library_owner() e políticas de leitura para membros.
+
+-- Lista de espera da landing page (site/). O site só insere; ler, só pelo painel.
+create table public.waitlist (
+  id bigint generated always as identity primary key,
+  email text not null check (char_length(email) between 6 and 254 and email = lower(email) and email ~ '^[^@\s]+@[^@\s]+\.[^@\s]+$'),
+  created_at timestamptz not null default now()
+);
+create unique index waitlist_email_key on public.waitlist (email);
+alter table public.waitlist enable row level security;
+revoke all on public.waitlist from anon, authenticated;
+grant insert (email) on public.waitlist to anon, authenticated;
+create policy "qualquer pessoa entra na lista" on public.waitlist for insert to anon, authenticated with check (true);
