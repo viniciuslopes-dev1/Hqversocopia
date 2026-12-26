@@ -9,18 +9,18 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['icons/*.png', 'libarchive/*'],
+      includeAssets: ['icons/*.png', 'logo.svg', 'libarchive/*'],
       manifest: {
-        name: 'Gibiteca',
-        short_name: 'Gibiteca',
+        name: 'HQverso',
+        short_name: 'HQverso',
         description: 'Sua estante de HQs: CBZ, CBR, CB7, CBT e PDF',
         lang: 'pt-BR',
         display: 'standalone',
         orientation: 'any',
         start_url: './',
         scope: './',
-        background_color: '#0b0b10',
-        theme_color: '#0b0b10',
+        background_color: '#140e28',
+        theme_color: '#140e28',
         icons: [
           { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' },

@@ -1,4 +1,6 @@
-# Gibiteca 📚
+# HQverso 📚
+
+Antes se chamava Gibiteca. O repositório, o bucket do R2, o projeto no Supabase e as chaves guardadas no aparelho (`gibiteca.*`) mantêm o nome antigo de propósito: trocar as chaves deslogaria o usuário e apagaria o que está salvo offline.
 
 Leitor de HQs em PWA para instalar no iPhone, com estante e progresso salvos no Supabase.
 

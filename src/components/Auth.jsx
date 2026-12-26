@@ -28,8 +28,7 @@ export default function Auth() {
   return (
     <div className="auth">
       <div className="auth-card">
-        <img src="icons/icon-192.png" alt="" className="auth-logo" />
-        <h1>Gibiteca</h1>
+        <h1><img src="logo.svg" alt="HQverso" className="auth-logo" /></h1>
         <p className="muted">Sua estante de HQs, em qualquer lugar.</p>
         <div className="seg">
           <button className={mode === 'login' ? 'on' : ''} onClick={() => setMode('login')} type="button">Entrar</button>
