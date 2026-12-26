@@ -1,4 +1,5 @@
-> Cópia pessoal da versão de 26/12/2026. O app à venda fica no repositório `gibiteca`. As duas usam o mesmo Supabase, e a estante daqui fica no R2 pessoal.
+> **Cópia de uso pessoal.** Usa o mesmo código do app à venda (repositório `gibiteca`), compilado com `VITE_APP=copia`, e se atualiza sozinha: a cada meia hora confere se o app mudou e publica a versão nova se os testes passarem (`.github/workflows/pages.yml`).
+> O código guardado aqui vale só até o app à venda aceitar `VITE_APP=copia`. A versão original de 26/12/2026 está no branch `versao-2026-12-26`.
 
 # HQverso 📚
 

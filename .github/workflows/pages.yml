@@ -1,36 +1,96 @@
-name: Publicar no GitHub Pages
+name: Publicar a cópia
 
+# A cópia usa o mesmo código do app à venda (repositório ORIGEM), compilado com VITE_APP=copia.
+# A cada meia hora confere se a main de lá mudou; se mudou e os testes passam, publica.
 on:
   push:
     branches: [main]
+  schedule:
+    - cron: '17,47 * * * *'
   workflow_dispatch:
 
-permissions:
-  contents: read
-  pages: write
-  id-token: write
+permissions: {}
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
+
+env:
+  ORIGEM: viniciuslopes-dev1/gibiteca
 
 jobs:
-  deploy:
+  conferir:
     runs-on: ubuntu-latest
+    permissions:
+      actions: write # só para manter o agendamento ligado
+      contents: read
+    outputs:
+      publicar: ${{ steps.v.outputs.publicar }}
+      origem: ${{ steps.v.outputs.origem }}
+    steps:
+      - id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # o GitHub desliga agendamentos de repositórios parados há 60 dias
+          gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/pages.yml/enable" || true
+          origem=$(git ls-remote "https://github.com/$ORIGEM.git" refs/heads/main | cut -f1)
+          [[ "$origem" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::Não consegui ler a main de $ORIGEM"; exit 1; }
+          echo "origem=$origem" >> "$GITHUB_OUTPUT"
+          if [ "$(gh api "repos/$GITHUB_REPOSITORY" --jq .has_pages)" != true ]; then
+            echo "::notice::O Pages está desligado: ative em Settings > Pages > Source: GitHub Actions"; exit 0
+          fi
+          site="https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}"
+          no_ar=$(curl -fsS "$site/versao.txt?$GITHUB_RUN_ID" || true)
+          if [ "$no_ar" = "$origem $GITHUB_SHA" ]; then echo "Já está na última versão."; else echo "publicar=sim" >> "$GITHUB_OUTPUT"; fi
+
+  montar: # roda código das dependências: sem permissão para publicar
+    needs: conferir
+    if: needs.conferir.outputs.publicar == 'sim'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          path: copia
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.ORIGEM }}
+          ref: ${{ needs.conferir.outputs.origem }}
+          persist-credentials: false
+          path: origem
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Testar e compilar
+        env:
+          VITE_APP: copia
+          VERSAO: ${{ needs.conferir.outputs.origem }} ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          # enquanto o app à venda não souber compilar a cópia, vale o código guardado aqui
+          if [ -f origem/src/lib/appId.js ]; then cd origem; else cd copia; fi
+          npm ci --ignore-scripts
+          npm test
+          npm run build
+          printf '%s' "$VERSAO" > dist/versao.txt
+          mv dist "$GITHUB_WORKSPACE/site"
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  publicar:
+    needs: montar
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npm run build
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: dist
       - id: deployment
         uses: actions/deploy-pages@v4
