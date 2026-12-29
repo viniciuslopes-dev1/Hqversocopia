@@ -10,8 +10,8 @@ export default function CheckAccess({ onRetry }) {
     <main className="library settings-page">
       <div className="settings-body">
         <section className="card-box">
-          <h1 className="topbar-title">Conecte-se à internet para continuar lendo</h1>
-          <p className="muted">Faz mais de {OFFLINE_DAYS} dias que este aparelho não se conecta. As HQs baixadas continuam aqui e abrem de novo assim que a conta for conferida.</p>
+          <h1 className="topbar-title">Conecte-se à internet</h1>
+          <p className="muted">Faz mais de {OFFLINE_DAYS} dias que este aparelho não se conecta. Para voltar a ler, conecte-se: as HQs baixadas continuam aqui e abrem de novo assim que a conta for conferida.</p>
           <button className="btn primary block" disabled={busy} onClick={retry}>{busy ? 'Conferindo…' : 'Tentar de novo'}</button>
           <button className="btn block" onClick={() => go('/settings')}>Configurações</button>
         </section>
