@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { sb, getConfig, storedSession } from './lib/supabase.js';
-import { blockStatus, claimDevice, offlineExpired, savedBlock, wrongApp } from './lib/account.js';
+import { blockStatus, claimDevice, savedBlock, wrongApp } from './lib/account.js';
 import { isOnline } from './lib/online.js';
 import { startSync } from './lib/sync.js';
 import { removeEverything } from './lib/downloads.js';
@@ -13,7 +13,6 @@ import Library from './components/Library.jsx';
 import Reader from './components/Reader.jsx';
 import SettingsPage from './components/SettingsPage.jsx';
 import Blocked from './components/Blocked.jsx';
-import CheckAccess from './components/CheckAccess.jsx';
 
 // fora do pacote principal: quase ninguém abre
 const AdminPage = lazy(() => import('./components/admin/AdminPage.jsx'));
@@ -68,16 +67,11 @@ export default function App() {
 
   // confere o bloqueio ao abrir, ao voltar para o app e de tempos em tempos com ele aberto
   const [block, setBlock] = useState(null);
-  const [expired, setExpired] = useState(false); // tempo demais sem conferir a conta
   useEffect(() => {
     if (!uid) return;
     let on = true;
     setBlock(savedBlock(uid));
-    const look = () => {
-      if (document.visibilityState !== 'visible') return;
-      setExpired(offlineExpired(uid));
-      blockStatus(uid).then((b) => { if (on) { setBlock(b); setExpired(offlineExpired(uid)); } }).catch(() => {});
-    };
+    const look = () => { if (document.visibilityState === 'visible') blockStatus(uid).then((b) => on && setBlock(b)).catch(() => {}); };
     look();
     const timer = setInterval(look, 5 * 60_000);
     document.addEventListener('visibilitychange', look);
@@ -97,7 +91,6 @@ export default function App() {
   if (route === '/conta') return <AccountPage session={session} />;
   if (route.startsWith('/settings')) return <SettingsPage session={session} />;
   if (block) return <Blocked reason={block.reason} onRetry={() => blockStatus(uid).then(setBlock).catch(() => {})} />;
-  if (expired) return <CheckAccess onRetry={async () => { setBlock(await blockStatus(uid)); setExpired(offlineExpired(uid)); }} />;
   if (/^\/admin(\/|$)/.test(route)) return <Suspense fallback={<div className="splash"><div className="spinner" /></div>}><AdminPage session={session} route={route} /></Suspense>;
   const readMatch = route.match(/^\/read\/([\w-]+)/);
   if (readMatch) return <Reader key={readMatch[1]} comicId={readMatch[1]} />;
