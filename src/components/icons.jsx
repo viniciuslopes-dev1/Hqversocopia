@@ -21,3 +21,7 @@ export const IconBook = (p) => <I {...p} d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.
 export const IconPanels = (p) => <I {...p}><rect x="3" y="3" width="18" height="18" rx="2" /><path d="M3 11h18M12 11v10" /></I>;
 export const IconHome = (p) => <I {...p} d="M3 11 12 4l9 7v9h-6v-6H9v6H3z" />;
 export const IconHistory = (p) => <I {...p} d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3.5 2" />;
+export const IconPeople = (p) => <I {...p}><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.8a3.5 3.5 0 0 1 0 6.4M18.5 14.5a6.5 6.5 0 0 1 3 5.5" /></I>;
+export const IconList = (p) => <I {...p} d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" />;
+export const IconUp = (p) => <I {...p} d="m6 15 6-6 6 6" />;
+export const IconDown = (p) => <I {...p} d="m6 9 6 6 6-6" />;

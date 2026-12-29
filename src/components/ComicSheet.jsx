@@ -21,7 +21,7 @@ export default function ComicSheet({ onClose, ...props }) {
   );
 }
 
-function Details({ comic, all = [], covers = {}, cardProps, away, close, onChanged }) {
+function Details({ comic, all = [], covers = {}, cardProps, away, close, onChanged, manage }) {
   const [edit, setEdit] = useState(false);
   const [form, setForm] = useState({ title: comic.title, series: comic.series || '', issue: comic.issue || '', year: comic.year || '', collection: comic.collection || '', arc: comic.arc || '', reading_order: comic.reading_order ?? '' });
   const [busy, setBusy] = useState(null);
@@ -41,7 +41,7 @@ function Details({ comic, all = [], covers = {}, cardProps, away, close, onChang
   // a fase, ou a série de quem não está em coleção; se o título já diz, não repete
   const where = comic.collection ? comic.arc || comic.collection : comic.series;
   const place = where && !comic.title.startsWith(where) ? where : null;
-  const [more, setMore] = useState(false);
+  const [more, setMore] = useState(!!manage); // na administração, as opções já vêm abertas
   const shade = useRef(null); // a arte some conforme o conteúdo sobe por cima
   useEffect(() => {
     const sheet = body.current.closest('.sheet');

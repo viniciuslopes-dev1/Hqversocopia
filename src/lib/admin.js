@@ -12,6 +12,7 @@ async function call(name, params) {
   // P0001: recusa escrita por nós, em português
   if (error.code === 'P0001') throw new Error(error.message);
   if (error.code === '42501') throw Object.assign(new Error('Esta área é só para administradores.'), { code: 'negado' });
+  if (error.code === 'PGRST202') throw Object.assign(new Error('Esta função ainda não foi ativada no servidor.'), { code: 'ausente' });
   throw new Error(navigator.onLine === false ? 'Sem conexão. Confira sua internet e tente de novo.' : 'Algo deu errado. Tente de novo em instantes.');
 }
 
@@ -28,6 +29,38 @@ export const setAdmin = (id, on) => call('admin_set_admin', { p_user: id, p_admi
 export const answerRequest = (id, text) => call('admin_answer_request', { p_id: id, p_answer: text });
 
 export const createTestAccount = (email, password) => callFunction('admin', { action: 'criar_conta', email, password });
+
+// ---------- cópia pessoal ----------
+// Quanto cada conta leu: { id: { lidas, lendo, ultima } }. Nulo se o banco ainda não tem as funções
+// de 20261229050000_admin_copia_pessoas.sql; sem elas, os controles
+// de conta aparecem desligados.
+export const reading = () => call('admin_reading', { p_app: APP }).catch((e) => { if (e.code === 'ausente') return null; throw e; });
+export const createCopyAccount = (email, password) => callFunction('admin', { action: 'criar_conta_copia', email, password });
+export const setNewPassword = (id, password) => callFunction('admin', { action: 'nova_senha', userId: id, password });
+export const deleteAccount = (id) => callFunction('admin', { action: 'apagar_conta', userId: id });
+export const endSessions = (id) => call('admin_end_sessions', { p_user: id });
+export const cancelInvite = (email) => call('admin_cancel_invite', { p_email: email });
+
+// Grava um plano de acervo.js: [{ id, patch }]. HQs com a mesma mudança vão juntas, em lotes de 50.
+export async function applyPlan(plan) {
+  const groups = new Map();
+  for (const { id, patch } of plan) {
+    const key = JSON.stringify(patch);
+    if (!groups.has(key)) groups.set(key, { patch, ids: [] });
+    groups.get(key).ids.push(id);
+  }
+  const jobs = [...groups.values()].flatMap(({ patch, ids }) => Array.from({ length: Math.ceil(ids.length / 50) }, (_, i) => ({ patch, ids: ids.slice(i * 50, i * 50 + 50) })));
+  let done = 0, failed = false;
+  const worker = async () => {
+    for (let job; !failed && (job = jobs.shift());) {
+      const { data, error } = await sb().from('comics').update(job.patch).in('id', job.ids).select('id');
+      done += data?.length || 0;
+      if (error || data.length < job.ids.length) failed = true;
+    }
+  };
+  await Promise.all(Array.from({ length: 4 }, worker));
+  if (failed) throw new Error(done ? `Parou em ${done} de ${plan.length}. Confira a lista e tente de novo com as que faltam.` : 'Nada mudou. Confira sua internet e tente de novo.');
+}
 
 // ---------- catálogo ----------
 export const catalog = async () => (await listComics()).filter((c) => c.in_catalog);
@@ -55,7 +88,7 @@ export const takeOutOfCatalog = (list) => inBatches(list, async (part) => {
   if (error) throw error;
   return data.length;
 });
-export const deleteFromCatalog = (list) => inBatches(list, async (part) => {
+export const deleteComics = (list) => inBatches(list, async (part) => {
   const { deleted } = await callFunction('r2', { action: 'delete', keys: part.map((c) => c.file_path) });
   if (deleted === part.length) await Promise.all(part.map((c) => removeCachedFile(c.id).catch(() => {})));
   return deleted;
@@ -77,7 +110,10 @@ export const REQUEST_TYPES = {
   oposicao: 'Parar um uso dos dados', compartilhamento: 'Saber com quem compartilhamos', outro: 'Outro assunto',
 };
 const gb = (b) => (b === null || b === undefined ? 'sem limite' : `${(b / 1024 ** 3).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} GB`);
-const titles = ({ quantas, titulos }) => (titulos || []).join(', ') + (quantas > (titulos || []).length ? ` e mais ${quantas - titulos.length}` : '');
+const titles = ({ quantas, titulos }) => {
+  const shown = (titulos || []).slice(0, 3);
+  return shown.join(', ') + (quantas > shown.length ? ` e mais ${quantas - shown.length}` : '');
+};
 export function logText({ action, detail }) {
   switch (action) {
     case 'ver_conta': return 'Abriu a ficha';
@@ -87,6 +123,14 @@ export function logText({ action, detail }) {
     case 'dar_admin': return 'Tornou administrador';
     case 'tirar_admin': return 'Tirou o acesso de administrador';
     case 'criar_conta': return 'Criou a conta de teste';
+    case 'criar_conta_copia': return 'Criou a conta';
+    case 'nova_senha': return 'Deu uma senha nova';
+    case 'desconectar': return 'Desconectou de todos os aparelhos';
+    case 'cancelar_convite': return 'Cancelou um convite';
+    case 'apagar_conta': return 'Apagou a conta';
+    case 'copia_adicionar': return `Adicionou ao acervo: ${titles(detail)}`;
+    case 'copia_editar': return `Alterou no acervo: ${titles(detail)}`;
+    case 'copia_apagar': return `Apagou do acervo: ${titles(detail)}`;
     case 'catalogo_adicionar': return `Adicionou ao catálogo: ${titles(detail)}`;
     case 'catalogo_editar': return `Alterou no catálogo: ${titles(detail)}`;
     case 'catalogo_apagar': return `Apagou do catálogo: ${titles(detail)}`;

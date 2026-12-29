@@ -36,7 +36,7 @@ export default function SettingsPage({ session }) {
         {admin && (
           <section className="card-box">
             <h3>Administração</h3>
-            <p className="muted">{IS_COPY ? 'Quem tem conta aqui, com bloqueio de acesso.' : 'Clientes, catálogo, pedidos sobre dados e registro.'}</p>
+            <p className="muted">{IS_COPY ? 'Acervo, pessoas com acesso e registro do que mudou.' : 'Clientes, catálogo, pedidos sobre dados e registro.'}</p>
             <button className="btn block" onClick={() => go('/admin')}>Abrir administração</button>
           </section>
         )}
