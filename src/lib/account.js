@@ -3,6 +3,7 @@ import { sb } from './supabase.js';
 import { APP, NS } from './appId.js';
 import { callFunction, clearLocalData, flushProgress, isAdmin } from './library.js';
 import { withTimeout } from './online.js';
+import { createAccess } from './access.js';
 
 export const MIN_PASSWORD = 10;
 const UID_KEY = NS + '.uid';
@@ -76,13 +77,17 @@ export async function claimDevice(uid) {
 }
 
 // ---------- bloqueio ----------
-// Só para mostrar a tela certa: quem barra é o servidor. Sem internet, vale a última resposta.
+// O servidor barra o que vem dele. O que já está no aparelho, quem fecha é o app: ao saber do
+// bloqueio ele apaga as HQs baixadas (App.jsx), e sem internet a leitura tem prazo (access.js).
 const BLOCK_KEY = NS + '.bloqueio';
+const access = createAccess({ store: localStorage, key: NS + '.conferido' });
+export const offlineExpired = (uid) => access.expired(uid);
 export async function blockStatus(uid) {
   const { data, error } = await sb().from('accounts').select('blocked_at, blocked_reason').eq('user_id', uid).maybeSingle();
-  if (error) return savedBlock(uid);
-  const block = data?.blocked_at ? { reason: data.blocked_reason } : null;
+  if (error || !data) return savedBlock(uid); // toda conta tem a sua linha: sem ela, nada foi conferido
+  const block = data.blocked_at ? { reason: data.blocked_reason } : null;
   if (block) localStorage.setItem(BLOCK_KEY, JSON.stringify({ uid, ...block })); else localStorage.removeItem(BLOCK_KEY);
+  access.confirm(uid);
   return block;
 }
 export function savedBlock(uid) {

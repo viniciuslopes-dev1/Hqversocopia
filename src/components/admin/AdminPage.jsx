@@ -180,7 +180,7 @@ function Client({ id, email }) {
             <Change email={email} label="Desbloquear a conta" confirmLabel="Desbloquear" text="A pessoa volta a abrir a estante e a enviar HQs." act={() => api.setBlock(id, false)} onDone={load} />
           ) : (
             <Change email={email} danger label="Bloquear a conta" confirmLabel="Bloquear" act={() => api.setBlock(id, true, reason)} onDone={() => { setReason(''); load(); }}
-              text="A pessoa deixa de abrir a estante, baixar e enviar HQs. Nada é apagado. Ela ainda consegue baixar os dados, cancelar a assinatura e apagar a conta.">
+              text="A pessoa deixa de abrir a estante, baixar e enviar HQs, e as já baixadas são apagadas do aparelho dela assim que ele tiver internet. Nada é apagado da nuvem. Ela ainda consegue baixar os dados, cancelar a assinatura e apagar a conta.">
               {charging && <p className="err">A cobrança da assinatura continua até ela ser cancelada.</p>}
               <label htmlFor="reason">Motivo (a pessoa vai ler)</label>
               <textarea id="reason" className="field" rows={3} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} required />

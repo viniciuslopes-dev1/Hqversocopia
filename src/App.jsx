@@ -1,8 +1,9 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { sb, getConfig, storedSession } from './lib/supabase.js';
-import { blockStatus, claimDevice, savedBlock, wrongApp } from './lib/account.js';
+import { blockStatus, claimDevice, offlineExpired, savedBlock, wrongApp } from './lib/account.js';
 import { isOnline } from './lib/online.js';
 import { startSync } from './lib/sync.js';
+import { removeEverything } from './lib/downloads.js';
 import Auth from './components/Auth.jsx';
 import NewPassword from './components/NewPassword.jsx';
 import AccountPage from './components/AccountPage.jsx';
@@ -12,6 +13,7 @@ import Library from './components/Library.jsx';
 import Reader from './components/Reader.jsx';
 import SettingsPage from './components/SettingsPage.jsx';
 import Blocked from './components/Blocked.jsx';
+import CheckAccess from './components/CheckAccess.jsx';
 
 // fora do pacote principal: quase ninguém abre
 const AdminPage = lazy(() => import('./components/admin/AdminPage.jsx'));
@@ -64,18 +66,26 @@ export default function App() {
   // envia o que foi lido offline e continua os downloads que faltaram
   useEffect(() => { if (uid) return startSync(); }, [uid]);
 
-  // confere o bloqueio ao abrir e ao voltar para o app
+  // confere o bloqueio ao abrir, ao voltar para o app e de tempos em tempos com ele aberto
   const [block, setBlock] = useState(null);
+  const [expired, setExpired] = useState(false); // tempo demais sem conferir a conta
   useEffect(() => {
     if (!uid) return;
     let on = true;
     setBlock(savedBlock(uid));
-    const look = () => { if (document.visibilityState === 'visible') blockStatus(uid).then((b) => on && setBlock(b)).catch(() => {}); };
+    const look = () => {
+      if (document.visibilityState !== 'visible') return;
+      setExpired(offlineExpired(uid));
+      blockStatus(uid).then((b) => { if (on) { setBlock(b); setExpired(offlineExpired(uid)); } }).catch(() => {});
+    };
     look();
+    const timer = setInterval(look, 5 * 60_000);
     document.addEventListener('visibilitychange', look);
     addEventListener('online', look);
-    return () => { on = false; document.removeEventListener('visibilitychange', look); removeEventListener('online', look); };
+    return () => { on = false; clearInterval(timer); document.removeEventListener('visibilitychange', look); removeEventListener('online', look); };
   }, [uid]);
+  // bloqueada: as HQs baixadas saem deste aparelho. O progresso de leitura fica.
+  useEffect(() => { if (block) removeEverything().catch(() => {}); }, [block]);
 
   if (!configured) return <SetupPage onDone={() => setConfigured(true)} />;
   if (session === undefined) return <div className="splash"><div className="spinner" /></div>;
@@ -87,6 +97,7 @@ export default function App() {
   if (route === '/conta') return <AccountPage session={session} />;
   if (route.startsWith('/settings')) return <SettingsPage session={session} />;
   if (block) return <Blocked reason={block.reason} onRetry={() => blockStatus(uid).then(setBlock).catch(() => {})} />;
+  if (expired) return <CheckAccess onRetry={async () => { setBlock(await blockStatus(uid)); setExpired(offlineExpired(uid)); }} />;
   if (/^\/admin(\/|$)/.test(route)) return <Suspense fallback={<div className="splash"><div className="spinner" /></div>}><AdminPage session={session} route={route} /></Suspense>;
   const readMatch = route.match(/^\/read\/([\w-]+)/);
   if (readMatch) return <Reader key={readMatch[1]} comicId={readMatch[1]} />;
