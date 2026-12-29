@@ -69,7 +69,7 @@ export default function CopyAdmin({ session, route }) {
       {needsComics && comics && error && <div className="banner err">{error}</div>}
       <div className="page">{body}</div>
       {upload && <UploadSheet extra={upload.extra} place={upload.place} onClose={() => setUpload(null)} onUploaded={load} />}
-      {sheet && <ComicSheet comic={sheet} all={comics || []} covers={covers} onClose={() => setSheet(null)}
+      {sheet && <ComicSheet manage comic={sheet} all={comics || []} covers={covers} onClose={() => setSheet(null)}
         onChanged={(c, gone) => { setSheet(gone ? null : c); load(); }} />}
     </main>
   );

@@ -18,7 +18,7 @@ serve('admin', async (body, req) => {
   if (reset ? !/^[0-9a-f-]{36}$/i.test(userId) : !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Refused(reset ? 'Conta não encontrada.' : 'Confira o e-mail digitado.');
   if (password.length < 10) throw new Refused('A senha precisa de pelo menos 10 caracteres.');
   const c = await caller(req);
-  await rateLimit(c, 'admin_criar_conta', 30, 3600);
+  await rateLimit(c, 'admin_criar_conta', 30, 3600, true);
   // com o acesso de quem pediu: é o banco que confere quem é
   const asCaller = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, {
     global: { headers: { Authorization: `Bearer ${c.token}` } }, auth: { persistSession: false, autoRefreshToken: false },

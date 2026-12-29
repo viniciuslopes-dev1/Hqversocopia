@@ -1,6 +1,6 @@
 // Exclusão da conta pelo próprio cliente: cancela a assinatura, apaga arquivos, capas,
 // linhas do banco e o login. Não dá para desfazer.
-import { serve, caller, rateLimit, logEvent, Refused, type Caller } from '../_shared/http.ts';
+import { serve, caller, ipOf, rateLimit, logEvent, Refused, type Caller } from '../_shared/http.ts';
 import * as r2 from '../_shared/r2.ts';
 import { finishDeletion } from '../_shared/cleanup.ts';
 
@@ -30,7 +30,7 @@ serve('conta', async (body, req) => {
   if (body.action !== 'delete') throw new Refused('Ação inválida');
   if (!r2.configured) throw new Refused('O armazenamento está fora do ar. Tente mais tarde.', 503);
   const c = await caller(req);
-  await rateLimit(c, 'conta_delete', 10, 3600);
+  await rateLimit(c, 'conta_delete', 10, 3600, true);
   if (Date.now() / 1000 - lastLogin(c.token) > RECENT) throw new Refused('Digite sua senha de novo para apagar a conta.', 401, 'login_antigo');
   if (await keepsCatalog(c)) throw new Refused('Esta conta administra o catálogo e não pode ser apagada pelo app.', 409, 'conta_do_catalogo');
   if (await sharesShelf(c)) throw new Refused('Outra pessoa lê a sua estante. Encerre o compartilhamento antes de apagar a conta.', 409, 'estante_compartilhada');
@@ -38,7 +38,7 @@ serve('conta', async (body, req) => {
   const { data, error } = await c.sb.rpc('start_account_deletion', { p_user: c.id });
   if (error) throw error;
   if (data !== 'ok') throw new Refused('Não foi possível apagar esta conta.', 409, data);
-  await logEvent(c, 'conta_apagada', req);
+  await logEvent(c, 'conta_apagada', ipOf(req));
   await finishDeletion(c.sb, c.id);
   return { ok: true };
 });

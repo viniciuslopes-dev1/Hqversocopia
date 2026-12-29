@@ -1,6 +1,6 @@
 // Envio, leitura e exclusão dos arquivos das HQs no Cloudflare R2.
 // O navegador só recebe links temporários, sempre dentro da pasta de quem pediu.
-import { serve, caller, ipOf, rateLimit, Refused, type Caller } from '../_shared/http.ts';
+import { serve, caller, ipOf, logEvent, rateLimit, Refused, type Caller } from '../_shared/http.ts';
 import * as r2 from '../_shared/r2.ts';
 import { sweep } from '../_shared/cleanup.ts';
 
@@ -83,6 +83,7 @@ async function put(c: Caller, body: Record<string, unknown>) {
 // Depois do envio: só vira arquivo da estante se o tamanho no R2 for o reservado
 async function confirm(c: Caller, body: Record<string, unknown>) {
   const id = comicId(body.comicId);
+  await rateLimit(c, 'r2_confirm', 1000, 3600);
   const row = { user_id: c.id, comic_id: id };
   const { data: up, error } = await c.sb.from('uploads').select('*').match(row).maybeSingle();
   if (error) throw error;
@@ -100,7 +101,7 @@ async function confirm(c: Caller, body: Record<string, unknown>) {
   return { ok: true, size };
 }
 
-async function get(c: Caller, body: Record<string, unknown>) {
+async function get(c: Caller, body: Record<string, unknown>, ip: string | null) {
   await rateLimit(c, 'r2_get', 3000, 3600);
   const owners = [c.id];
   const acc = await c.sb.from('accounts').select('app').eq('user_id', c.id).maybeSingle();
@@ -119,12 +120,15 @@ async function get(c: Caller, body: Record<string, unknown>) {
   const stored = new Map(data.map((u) => [u.object_key, u.app as r2.App]));
   if (keys.some((k) => !stored.has(k))) throw new Refused('Este arquivo não está mais na estante.', 404, 'nao_encontrado');
   if (inCopy && !(await isAdmin(c)) && keys.some((k) => stored.get(k) !== 'copia')) throw denied();
+  const seen = await c.sb.rpc('note_access', { p_user: c.id, p_ip: ip });
+  if (seen.error) console.error('note_access', seen.error); // sem o registro, a leitura continua
   return { urls: await Promise.all(keys.map((k) => r2.store(stored.get(k)!).signGet(k))) };
 }
 
 // Tira a HQ da estante e apaga o arquivo e a capa. A linha em uploads fica como "released" até
 // a faxina: se algo falhar no meio, ou um envio antigo chegar depois, ela apaga de novo.
 async function del(c: Caller, body: Record<string, unknown>, ip: string | null) {
+  await rateLimit(c, 'r2_delete', 200, 3600, true);
   const adm = await isAdmin(c);
   const keys = await keysOf(c, body.keys, [c.id], adm);
   if (!adm) {
@@ -149,6 +153,8 @@ async function del(c: Caller, body: Record<string, unknown>, ip: string | null) 
       p_detail: { quantas: catalog.length, titulos: catalog.slice(0, 3).map((g) => g.title) } });
     if (error) console.error('admin_note_by', error);
   }
+  // o título fica no registro do administrador, feito pelo banco; aqui entram o IP e a quantidade
+  if (gone.length) await logEvent(c, 'hqs_apagadas', ip, { quantas: gone.length });
   if (failure) {
     if (!gone.length) throw failure;
     console.error('delete', failure);
@@ -169,6 +175,7 @@ async function release(c: Caller, key: string) {
 // caminho), nada é apagado.
 async function cancel(c: Caller, body: Record<string, unknown>) {
   const id = comicId(body.comicId);
+  await rateLimit(c, 'r2_cancel', 1000, 3600);
   const comic = await c.sb.from('comics').select('id').match({ user_id: c.id, id }).maybeSingle();
   if (comic.error) throw comic.error;
   if (comic.data) return { ok: true, kept: true };
