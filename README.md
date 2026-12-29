@@ -35,6 +35,15 @@ Leitor de HQs em PWA para instalar no iPhone, com estante e progresso salvos no 
 
 O esquema do banco está em [`supabase/schema.sql`](supabase/schema.sql).
 
+## Landing page
+
+Fica em `site/` e **ainda não é publicada**: o `npm run build` monta só o app. Para editar, `npm run dev:site`; para montar em `dist/conheca`, `npm run build:site`.
+
+- **Artes:** capas e páginas de HQs da estante (Marvel), sem licença da editora. `site/src/arte` é gerada por `python3 site/arte-fonte/gerar.py <capas> <páginas> <telas do app>`; a posição dos balões sai em `site/src/baloes.json`.
+- **Lista de espera:** o formulário ainda grava direto na tabela `waitlist`, que não aceita mais inclusão de fora. Precisa de um novo caminho antes de publicar.
+- **Links legais:** privacidade, termos e direitos autorais apontam para páginas (`../#/privacidade` etc.) que não existem neste app.
+- **Ao publicar:** tirar `/conheca` do `navigateFallback` do PWA em `vite.config.js`, senão quem já tem o app instalado abre o app no lugar da página.
+
 ## Rodar no computador
 
 ```bash
