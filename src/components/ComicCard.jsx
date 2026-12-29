@@ -1,4 +1,3 @@
-import { go } from '../App.jsx';
 import { useDownload } from '../lib/downloads.js';
 import { useLongPress } from '../lib/useLongPress.js';
 import Cover from './Cover.jsx';
@@ -6,17 +5,17 @@ import { IconStar, IconDownload, IconCheck } from './icons.jsx';
 
 export const pagePct = (c) => (c.page_count ? Math.round(((c.current_page + 1) / c.page_count) * 100) : 0);
 
-// Tocar abre os detalhes; com "resume", volta direto para a página em que a leitura parou.
+// Tocar ou segurar abre os detalhes da HQ.
 // "caption": nome em cima da capa, para as fileiras. Sem ele, o título vem embaixo.
 // "away": sem internet e não baixada, então não abre agora
-export default function ComicCard({ comic, cover, offline, away, caption, resume, fresh, onMenu, position, showPlace }) {
+export default function ComicCard({ comic, cover, offline, away, caption, fresh, onMenu, position, showPlace }) {
   const started = comic.current_page > 0 || comic.last_read_at;
-  const press = useLongPress(onMenu, resume ? () => go('/read/' + comic.id) : onMenu);
+  const press = useLongPress(onMenu, onMenu);
   const dl = useDownload(comic.id);
   const state = comic.finished ? 'Lida' : started ? `Página ${comic.current_page + 1} de ${comic.page_count}` : `${comic.page_count || '?'} páginas`;
 
   return (
-    <button className={'card' + (away ? ' away' : '')} {...press} aria-label={`${resume ? 'Continuar' : 'Abrir'} ${comic.title}. ${state}${away ? '. Precisa de internet' : ''}`}>
+    <button className={'card' + (away ? ' away' : '')} {...press} aria-label={`Abrir ${comic.title}. ${state}${away ? '. Precisa de internet' : ''}`}>
       <span className="cover">
         <Cover src={cover} title={comic.title} lazy />
         <span className="marks">

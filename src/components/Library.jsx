@@ -13,7 +13,7 @@ import ComicSheet from './ComicSheet.jsx';
 import Cover from './Cover.jsx';
 import Home from './Home.jsx';
 import TabBar, { TABS } from './TabBar.jsx';
-import { ArtHeader, ReadCount, Stack } from './Shelf.jsx';
+import { ArtHeader, Backdrop, ReadCount, Stack } from './Shelf.jsx';
 import { DownloadBar, DownloadRow, FolderSheet } from './Downloads.jsx';
 import { IconPlus, IconSearch, IconGear, IconBack, IconBook } from './icons.jsx';
 
@@ -91,14 +91,17 @@ export default function Library({ route }) {
   useEffect(() => { sessionStorage.setItem('lib.filter', filter); }, [filter]);
   useEffect(() => { localStorage.setItem('lib.sort', sort); }, [sort]);
   useEffect(() => { window.scrollTo(0, 0); setSheet(null); setFolder(null); }, [route]);
-  // título grande no topo da coleção; o título da barra só aparece depois de rolar
+  // o título da barra aparece quando o título grande chega nela
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
-    const on = () => setScrolled(window.scrollY > 260);
+    const on = () => {
+      const h1 = document.querySelector('.art h1');
+      setScrolled(!!h1 && h1.getBoundingClientRect().top < document.querySelector('.topbar').offsetHeight);
+    };
     on();
     addEventListener('scroll', on, { passive: true });
     return () => removeEventListener('scroll', on);
-  }, [route]);
+  }, [route, comics === null]);
 
   const onChanged = (c, removed) => {
     setComics((list) => removed ? list.filter((x) => x.id !== c.id) : list.map((x) => (x.id === c.id ? c : x)));
@@ -209,7 +212,8 @@ export default function Library({ route }) {
     const arcs = view === 'collection' ? arcsOf(items) : [];
     body = (
       <>
-        <ArtHeader cover={covers[(next || items[0])?.id]} title={heading} place={view === 'arc' ? colName : null}>
+        <Backdrop cover={covers[(next || items[0])?.id]} />
+        <ArtHeader title={heading} place={view === 'arc' ? colName : null}>
           <ReadCount items={items} />
           {next && <p className="art-next">{next.current_page > 0 ? 'Você parou em' : 'A próxima é'} <b>{next.title}</b></p>}
           {readButton(next, items)}
@@ -291,8 +295,8 @@ export default function Library({ route }) {
       {away && all.length > 0 && <div className="banner info">Você está sem internet. {offline.size ? 'As HQs baixadas abrem normalmente.' : 'Nenhuma HQ foi baixada neste aparelho.'}</div>}
       {body}
       {showUpload && <UploadSheet onClose={() => setShowUpload(false)} onUploaded={(c) => { setComics((l) => [c, ...(l || [])]); coverUrls([c]).then((u) => setCovers((o) => ({ ...o, ...u }))); }} />}
-      {sheet && <ComicSheet key={sheet.id} comic={sheet} all={all} covers={covers} cardProps={cardProps} away={away && !offline.has(sheet.id)} onClose={() => setSheet(null)} onChanged={onChanged} />}
-      {folder && <FolderSheet folder={folder} onClose={() => setFolder(null)} />}
+      {sheet && <ComicSheet comic={sheet} all={all} covers={covers} cardProps={cardProps} away={away && !offline.has(sheet.id)} onClose={() => setSheet(null)} onChanged={onChanged} />}
+      {folder && <FolderSheet folder={folder} covers={covers} onClose={() => setFolder(null)} />}
       <DownloadBar comics={all} />
     </main>
   );

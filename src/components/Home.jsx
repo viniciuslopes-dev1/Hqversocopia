@@ -39,7 +39,7 @@ export default function Home({ all, collections, arcsOf, covers, cardProps, onMe
 
       {reading.length > 1 && (
         <Shelf title="Também em andamento">
-          {reading.slice(1).map((c) => <ComicCard key={c.id} {...cardProps(c)} caption resume />)}
+          {reading.slice(1).map((c) => <ComicCard key={c.id} {...cardProps(c)} caption />)}
         </Shelf>
       )}
 

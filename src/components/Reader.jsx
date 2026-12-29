@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { getComic, updateComic, downloadComic, listComics, localComics, canEdit } from '../lib/library.js';
+import { getComic, updateComic, downloadComic, coverUrls, listComics, localComics, canEdit } from '../lib/library.js';
 import { getCachedFile } from '../lib/cache.js';
 import { openBook } from '../lib/formats.js';
 import { getBubbles } from '../lib/bubbles.js';
@@ -16,6 +16,7 @@ import BubbleLayer from './BubbleLayer.jsx';
 import BubbleEditor from './BubbleEditor.jsx';
 import PageCurl from './PageCurl.jsx';
 import { IconBack, IconBubble, IconPanels, IconSliders, IconEdit } from './icons.jsx';
+import Cover from './Cover.jsx';
 import PageScrubber from './PageScrubber.jsx';
 import TapGuide from './TapGuide.jsx';
 
@@ -28,6 +29,7 @@ export default function Reader({ comicId }) {
   const [book, setBook] = useState(null);
   const [loading, setLoading] = useState({ step: 'Abrindo…', progress: null });
   const [error, setError] = useState(null);
+  const [cover, setCover] = useState(null); // capa na tela de abertura
   const [page, setPage] = useState(0);
   const [urls, setUrls] = useState({});
   const [ui, setUi] = useState(false); // tela cheia: menus só aparecem com um toque no meio
@@ -55,6 +57,7 @@ export default function Reader({ comicId }) {
         const row = await getComic(comicId, { saved: !!blob });
         if (!alive) return;
         setComic(row);
+        coverUrls([row]).then((u) => alive && setCover(u[row.id])).catch(() => {});
         if (!blob) {
           setLoading({ step: 'Baixando…', progress: 0 });
           blob = await downloadComic(row, (p) => alive && setLoading({ step: 'Baixando…', progress: p }));
@@ -140,6 +143,8 @@ export default function Reader({ comicId }) {
 
   // HQ anterior e próxima na ordem de leitura (barra de baixo e tela de fim)
   const [nb, setNb] = useState({ prev: null, next: null });
+  const [nextCover, setNextCover] = useState(null);
+  useEffect(() => { if (end && nb.next) coverUrls([nb.next]).then((u) => setNextCover(u[nb.next.id])).catch(() => {}); }, [end, nb.next]);
   const comicKey = comic?.id;
   useEffect(() => {
     if (!comicKey) return;
@@ -513,10 +518,12 @@ export default function Reader({ comicId }) {
   }
   if (!book) {
     return (
-      <div className="reader-msg">
-        <div className="spinner" />
+      <div className="reader-msg opening">
+        <div className="opening-art" aria-hidden="true"><Cover src={cover} /></div>
+        {cover ? <div className="comic-cover"><Cover src={cover} /></div> : <div className="spinner" />}
+        {title && <h1>{title}</h1>}
         <p>{loading.step}{loading.progress != null ? ` ${Math.round(loading.progress * 100)}%` : ''}</p>
-        {loading.progress != null && <div className="bar wide"><i style={{ width: Math.round(loading.progress * 100) + '%' }} /></div>}
+        <div className={'bar wide' + (loading.progress == null ? ' busy' : '')}><i style={{ width: loading.progress == null ? '30%' : Math.round(loading.progress * 100) + '%' }} /></div>
         <button className="btn ghost" onClick={() => goShelf()}>Cancelar</button>
       </div>
     );
@@ -665,7 +672,15 @@ export default function Reader({ comicId }) {
           <div className="end-card" onClick={(e) => e.stopPropagation()}>
             <h2>Fim</h2>
             <p className="muted">Você terminou <strong>{title}</strong>.</p>
-            {nb.next && <button className="btn primary block" onClick={() => go('/read/' + nb.next.id)}>Ler a próxima: {nb.next.title}</button>}
+            {nb.next && (
+              <>
+                <div className="end-next">
+                  {nextCover && <div className="comic-cover"><Cover src={nextCover} /></div>}
+                  <div><small>A próxima é</small><strong>{nb.next.title}</strong></div>
+                </div>
+                <button className="btn primary block" onClick={() => go('/read/' + nb.next.id)}>Ler a próxima</button>
+              </>
+            )}
             <button className="btn block" onClick={() => goShelf()}>Voltar para a estante</button>
             <button className="btn ghost block" onClick={() => setEnd(false)}>Continuar aqui</button>
           </div>

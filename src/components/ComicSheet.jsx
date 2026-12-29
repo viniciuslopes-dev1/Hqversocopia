@@ -6,12 +6,23 @@ import { formatBytes } from '../lib/meta.js';
 import { groupsOf } from '../lib/groups.js';
 import { comicPlace } from '../lib/order.js';
 import { DownloadRow } from './Downloads.jsx';
-import ComicCard from './ComicCard.jsx';
-import { ArtHeader, Shelf } from './Shelf.jsx';
+import Cover from './Cover.jsx';
+import Sheet from './Sheet.jsx';
+import ComicCard, { pagePct } from './ComicCard.jsx';
+import { Shelf } from './Shelf.jsx';
 import { go } from '../App.jsx';
 import { IconClose, IconStar, IconTrash, IconCheck, IconDownload, IconRefresh, IconEdit } from './icons.jsx';
 
-export default function ComicSheet({ comic, all = [], covers = {}, cardProps, away, onClose, onChanged }) {
+// Telinha da HQ antes da leitura. Trocar de HQ na fileira muda só o conteúdo, sem reabrir a folha.
+export default function ComicSheet({ onClose, ...props }) {
+  return (
+    <Sheet onClose={onClose} label={props.comic.title} className="comic-sheet">
+      {(close) => <Details key={props.comic.id} close={close} {...props} />}
+    </Sheet>
+  );
+}
+
+function Details({ comic, all = [], covers = {}, cardProps, away, close, onChanged }) {
   const [edit, setEdit] = useState(false);
   const [form, setForm] = useState({ title: comic.title, series: comic.series || '', issue: comic.issue || '', year: comic.year || '', collection: comic.collection || '', arc: comic.arc || '', reading_order: comic.reading_order ?? '' });
   const [busy, setBusy] = useState(null);
@@ -25,33 +36,43 @@ export default function ComicSheet({ comic, all = [], covers = {}, cardProps, aw
     try { await fn(); } catch (e) { setErr(e.message); } finally { setBusy(null); }
   };
   const groups = groupsOf(comic, all);
+  const started = comic.current_page > 0 && !comic.finished;
   const near = cardProps && groups[0]; // a fase; sem ela, a série
   // a fileira começa na HQ aberta
   const body = useRef(null);
   useEffect(() => {
-    const el = body.current?.querySelector('.current');
+    body.current.closest('.sheet').scrollTop = 0;
+    const el = body.current.querySelector('.current');
     if (el) el.parentElement.scrollLeft = el.offsetLeft - 60;
   }, []);
   const patch = (p) => run('save', async () => onChanged(await updateComic(comic.id, p, comic)));
 
   return (
-    <div className="sheet-backdrop" onClick={onClose}>
-      <div className="sheet comic-sheet" role="dialog" aria-label={comic.title} ref={body} onClick={(e) => e.stopPropagation()}>
-        <button className="icon-btn sheet-close" onClick={onClose} aria-label="Fechar"><IconClose /></button>
-        <ArtHeader cover={covers[comic.id]} title={comic.title} place={comicPlace(comic)}>
+    <div ref={body}>
+        <div className="sheet-art" aria-hidden="true"><div><Cover src={covers[comic.id]} /></div></div>
+        <button className="icon-btn sheet-close" onClick={close} aria-label="Fechar"><IconClose /></button>
+        <div className="comic-head">
+          <div className="comic-top">
+            <div className="comic-cover"><Cover src={covers[comic.id]} title={comic.title} /></div>
+            <div>
+              <h1>{comic.title}</h1>
+              {comicPlace(comic) && <p>{comicPlace(comic)}</p>}
+            </div>
+          </div>
           <ul className="facts">
             <li>{comic.page_count || '?'} páginas</li>
             {comic.year && <li>{comic.year}</li>}
             <li>{formatBytes(comic.file_size)}</li>
             {(comic.finished || comic.current_page > 0) && <li className="on">{comic.finished ? 'Lida' : `Parou na página ${comic.current_page + 1}`}</li>}
           </ul>
+          {started && <div className="bar"><i style={{ width: pagePct(comic) + '%' }} /></div>}
           <div className="art-actions">
-            <button className="btn primary" disabled={away} onClick={() => go('/read/' + comic.id)}>{comic.current_page > 0 && !comic.finished ? 'Continuar' : 'Ler agora'}</button>
+            <button className="btn primary" disabled={away} onClick={() => go('/read/' + comic.id)}>{started ? 'Continuar' : comic.finished ? 'Ler de novo' : 'Ler agora'}</button>
             <button className={'icon-btn boxed' + (comic.favorite ? ' active' : '')} aria-pressed={!!comic.favorite} aria-label="Favorita" onClick={() => patch({ favorite: !comic.favorite })}><IconStar filled={comic.favorite} /></button>
             <button className={'icon-btn boxed' + (comic.finished ? ' active' : '')} aria-pressed={!!comic.finished} aria-label="Marcar como lida" onClick={() => patch(comic.finished ? { finished: false } : { finished: true, current_page: Math.max(0, (comic.page_count || 1) - 1) })}><IconCheck /></button>
           </div>
           {away && <p className="muted small">Esta HQ não foi baixada. Conecte-se à internet para ler.</p>}
-        </ArtHeader>
+        </div>
 
         {edit ? (
           <form className="edit-form" onSubmit={(e) => { e.preventDefault(); patch({ title: form.title.trim() || comic.title, series: form.series.trim() || null, issue: form.issue.trim() || null, year: form.year ? Number(form.year) : null, collection: form.collection.trim() || null, arc: form.arc.trim() || null, reading_order: form.reading_order === '' ? null : Number(form.reading_order) }).then(() => setEdit(false)); }}>
@@ -96,7 +117,6 @@ export default function ComicSheet({ comic, all = [], covers = {}, cardProps, aw
           </>
         )}
         {err && <p className="err">{err}</p>}
-      </div>
     </div>
   );
 }

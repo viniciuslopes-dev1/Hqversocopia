@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { useSaved } from '../lib/downloads.js';
 import { useLongPress } from '../lib/useLongPress.js';
 import Cover from './Cover.jsx';
@@ -47,16 +48,25 @@ export function Stack({ name, items, covers, onOpen, onHold, position }) {
   );
 }
 
-// Topo com a arte da capa: coleção, fase, série e detalhes da HQ
-export function ArtHeader({ cover, title, place, children }) {
+// Arte que fica parada atrás da página: o conteúdo sobe por cima e ela só escurece
+export function Backdrop({ cover }) {
+  const shade = useRef(null);
+  useEffect(() => {
+    const on = () => { shade.current.style.opacity = Math.max(0, Math.min(1, window.scrollY / 420)); };
+    on();
+    addEventListener('scroll', on, { passive: true });
+    return () => removeEventListener('scroll', on);
+  }, []);
+  return <div className="backdrop" aria-hidden="true"><Cover src={cover} /><i ref={shade} /></div>;
+}
+
+// Topo de coleção, fase e série
+export function ArtHeader({ title, place, children }) {
   return (
     <div className="art">
-      <div className="art-img"><Cover src={cover} /></div>
-      <div className="art-body">
-        <h1>{title}</h1>
-        {place && <p className="art-place">{place}</p>}
-        {children}
-      </div>
+      <h1>{title}</h1>
+      {place && <p className="art-place">{place}</p>}
+      {children}
     </div>
   );
 }
