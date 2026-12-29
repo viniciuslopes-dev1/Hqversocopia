@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { getComic, updateComic, downloadComic, listComics } from '../lib/library.js';
-import { getCachedFile, getMisc, setMisc } from '../lib/cache.js';
+import { getComic, updateComic, downloadComic, listComics, localComics, canEdit } from '../lib/library.js';
+import { getCachedFile } from '../lib/cache.js';
 import { openBook } from '../lib/formats.js';
 import { getBubbles } from '../lib/bubbles.js';
 import { bubbleSteps } from '../lib/readingOrder.js';
@@ -34,6 +34,8 @@ export default function Reader({ comicId }) {
   const [panel, setPanel] = useState(null); // 'settings' | null
   const [end, setEnd] = useState(false); // tela de fim
   const [editing, setEditing] = useState(false);
+  const [editable, setEditable] = useState(false); // ajustar balões: só quem pode mudar a HQ
+  useEffect(() => { if (comic) canEdit(comic).then(setEditable); }, [comic]);
   const [showGuide, setShowGuide] = useState(false); // guia das áreas de toque
 
   const rtl = (comic?.reading_dir || settings.direction) === 'rtl';
@@ -49,12 +51,10 @@ export default function Reader({ comicId }) {
     let opened = null;
     (async () => {
       try {
-        let row;
-        try { row = await getComic(comicId); setMisc('comic:' + comicId, row); }
-        catch (e) { row = await getMisc('comic:' + comicId); if (!row) throw e; }
+        let blob = await getCachedFile(comicId).catch(() => null);
+        const row = await getComic(comicId, { saved: !!blob });
         if (!alive) return;
         setComic(row);
-        let blob = await getCachedFile(comicId);
         if (!blob) {
           setLoading({ step: 'Baixando…', progress: 0 });
           blob = await downloadComic(row, (p) => alive && setLoading({ step: 'Baixando…', progress: p }));
@@ -96,7 +96,6 @@ export default function Reader({ comicId }) {
     const t = setTimeout(() => {
       const finished = page >= count - 1 ? true : comic.finished && page !== 0 ? comic.finished : false;
       const patch = { current_page: page, last_read_at: new Date().toISOString(), finished };
-      setMisc('comic:' + comic.id, { ...comic, ...patch });
       updateComic(comic.id, patch, comic).catch(() => {});
     }, 700);
     return () => clearTimeout(t);
@@ -145,7 +144,7 @@ export default function Reader({ comicId }) {
   useEffect(() => {
     if (!comicKey) return;
     let alive = true;
-    listComics().then((all) => { if (alive) setNb(neighbors(all, comic)); }).catch(() => {});
+    localComics().then((l) => l || listComics()).then((all) => { if (alive) setNb(neighbors(all, comic)); }).catch(() => {});
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [comicKey]);
@@ -611,7 +610,7 @@ export default function Reader({ comicId }) {
           <strong>{title}</strong>
           {place && <small>{place}</small>}
         </div>
-        {bubbleOn && <button className="icon-btn" onClick={() => setEditing(true)} aria-label="Editar balões"><IconEdit /></button>}
+        {bubbleOn && editable && <button className="icon-btn" onClick={() => setEditing(true)} aria-label="Editar balões"><IconEdit /></button>}
         <button className={'icon-btn' + (panelOn ? ' active' : '')} onClick={() => setSettings({ panelMode: !panelOn, bubbleMode: false })} aria-label="Ler quadro a quadro" aria-pressed={panelOn}><IconPanels /></button>
         <button className={'icon-btn' + (bubbleOn ? ' active' : '')} onClick={() => setSettings({ bubbleMode: !bubbleOn, panelMode: false })} aria-label="Modo balão a balão" aria-pressed={bubbleOn}><IconBubble /></button>
         <button className="icon-btn" onClick={() => setPanel('settings')} aria-label="Ajustes de leitura"><IconSliders /></button>
