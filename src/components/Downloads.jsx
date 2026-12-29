@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { cancelDownloads, dismissDownloads, downloadAll, removeAll, resumeDownloads, useQueue, useSaved } from '../lib/downloads.js';
+import { cancelDownloads, dismissDownloads, downloadAll, removeAll, resumeDownloads, useDownload, useQueue, useSaved } from '../lib/downloads.js';
 import { formatBytes } from '../lib/meta.js';
 import { go } from '../App.jsx';
 import Cover from './Cover.jsx';
@@ -53,6 +53,20 @@ export function DownloadRow({ label, name, items }) {
         <small>{detail(`${have && !one ? 'faltam ' : ''}${one ? '' : hqs(missing.length) + ' · '}${size(missing)}`)}</small>
       </span>
     </button>
+  );
+}
+
+// Baixar uma HQ só, em forma de ícone
+export function DownloadButton({ comic }) {
+  const saved = useSaved().has(comic.id);
+  const dl = useDownload(comic.id);
+  if (dl !== null) return <button className="icon-btn boxed dl-now" aria-label={`${dl === 'fila' ? 'Na fila para baixar' : `Baixando, ${dl}%`}. Tocar para cancelar`} onClick={() => cancelDownloads([comic.id])}>{dl === 'fila' ? 'Na fila' : dl + '%'}</button>;
+  return (
+    <button className={'icon-btn boxed' + (saved ? ' active' : '')} aria-label={saved ? 'Baixada. Tocar para tirar do aparelho' : `Baixar, ${formatBytes(comic.file_size)}`}
+      onClick={() => {
+        if (!saved) downloadAll([comic]);
+        else if (confirm('Tirar esta HQ do aparelho? Ela continua na sua estante e pode ser baixada de novo.')) removeAll([comic]);
+      }}><IconDownload /></button>
   );
 }
 

@@ -6,7 +6,7 @@ import { IconStar, IconDownload, IconCheck } from './icons.jsx';
 export const pagePct = (c) => (c.page_count ? Math.round(((c.current_page + 1) / c.page_count) * 100) : 0);
 
 // Tocar ou segurar abre os detalhes da HQ.
-// "caption": nome em cima da capa, para as fileiras. Sem ele, o título vem embaixo.
+// "caption": nome em cima da capa, para as fileiras ("number" mostra só o número). Sem ele, o título vem embaixo.
 // "away": sem internet e não baixada, então não abre agora
 export default function ComicCard({ comic, cover, offline, away, caption, fresh, onMenu, position, showPlace }) {
   const started = comic.current_page > 0 || comic.last_read_at;
@@ -26,7 +26,7 @@ export default function ComicCard({ comic, cover, offline, away, caption, fresh,
             : offline && <span className="mark"><IconDownload size={13} sw={2.6} /></span>}
         </span>
         {fresh && <span className="stamp">Nova</span>}
-        {caption && <span className="caption">{comic.issue && <b>#{comic.issue}</b>}<span>{comic.series || comic.title}</span></span>}
+        {caption && <span className="caption">{comic.issue && <b>#{comic.issue}</b>}{(caption !== 'number' || !comic.issue) && <span>{comic.series || comic.title}</span>}</span>}
         {started && !comic.finished && <span className="progress"><i style={{ width: pagePct(comic) + '%' }} /></span>}
       </span>
       {position != null && <span className="pos">{position}</span>}
