@@ -64,37 +64,44 @@ export function useChange(email, onDone) {
     try {
       if (ask) {
         try { await signIn(email, password); }
-        catch (e) { throw new Error(e.code === 'invalid_credentials' ? 'Senha incorreta.' : 'Não deu para conferir a senha. Tente de novo.'); }
+        catch (e) { throw new Error(e.code === 'invalid_credentials' ? 'Esta não é a senha da sua conta. Digite a senha que você usa para entrar no app.' : 'Não deu para conferir a senha. Tente de novo.'); }
       }
       await fn();
       setAsk(false); setPassword('');
       onDone();
     } catch (e) {
-      if (e.code === 'login_antigo') setAsk(true);
-      setErr(e.message);
+      if (e.code === 'login_antigo') setAsk(true); // o próprio formulário explica o que falta
+      else setErr(e.message);
     } finally { setBusy(false); }
   };
   const extra = (
     <>
-      {ask && <input className="field" type="password" autoComplete="current-password" aria-label="Sua senha" placeholder="Sua senha" value={password} onChange={(e) => setPassword(e.target.value)} required autoFocus />}
+      {ask && (
+        <>
+          <strong>Confirme que é você</strong>
+          <p>Digite a senha da <b>sua</b> conta, <span className="admin-email">{email}</span>. É a que você usa para entrar no app, não a da outra pessoa.</p>
+          <input type="email" autoComplete="username" value={email} readOnly hidden />
+          <input className="field" type="password" autoComplete="current-password" aria-label="Senha da sua conta" placeholder="Senha da sua conta" value={password} onChange={(e) => setPassword(e.target.value)} required autoFocus />
+        </>
+      )}
       <div role="status">{err && <p className="err">{err}</p>}</div>
     </>
   );
-  return { busy, run, extra };
+  return { busy, run, extra, ask, cancel: () => { setAsk(false); setPassword(''); setErr(null); } };
 }
 // Botão que abre um formulário de confirmação no lugar. disabled: não abre; blocked: falta preencher algo
 export function Change({ email, label, confirmLabel, danger, text, act, onDone, children, disabled, blocked }) {
   const [open, setOpen] = useState(false);
-  const { busy, run, extra } = useChange(email, () => { setOpen(false); onDone(); });
+  const { busy, run, extra, ask, cancel } = useChange(email, () => { setOpen(false); onDone(); });
   if (!open) return <button className={'btn block' + (danger ? ' danger' : '')} disabled={disabled} onClick={() => setOpen(true)}>{label}</button>;
   return (
     <form onSubmit={(e) => { e.preventDefault(); run(act); }}>
-      {text && <p>{text}</p>}
-      {children}
+      {!ask && text && <p>{text}</p>}
+      {!ask && children}
       {extra}
       <div className="row-btns">
-        <button type="button" className="btn" disabled={busy} onClick={() => setOpen(false)}>Cancelar</button>
-        <button className={'btn ' + (danger ? 'danger' : 'primary')} disabled={busy || blocked}>{busy ? 'Aguarde…' : confirmLabel}</button>
+        <button type="button" className="btn" disabled={busy} onClick={() => { cancel(); setOpen(false); }}>Cancelar</button>
+        <button className={'btn ' + (danger ? 'danger' : 'primary')} disabled={busy || blocked}>{busy ? 'Aguarde…' : ask ? 'Confirmar' : confirmLabel}</button>
       </div>
     </form>
   );
