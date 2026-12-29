@@ -4,6 +4,7 @@ import { blockStatus, claimDevice, savedBlock, wrongApp } from './lib/account.js
 import { isOnline } from './lib/online.js';
 import { startSync } from './lib/sync.js';
 import { removeEverything } from './lib/downloads.js';
+import { loadPass, mustPay, openPaywall, usePass } from './lib/pass.js';
 import Auth from './components/Auth.jsx';
 import NewPassword from './components/NewPassword.jsx';
 import AccountPage from './components/AccountPage.jsx';
@@ -13,6 +14,7 @@ import Library from './components/Library.jsx';
 import Reader from './components/Reader.jsx';
 import SettingsPage from './components/SettingsPage.jsx';
 import Blocked from './components/Blocked.jsx';
+import Paywall from './components/Paywall.jsx';
 import { InstallWelcome } from './components/InstallSheet.jsx';
 
 // fora do pacote principal: quase ninguém abre
@@ -27,7 +29,9 @@ function useHashRoute() {
   }, []);
   return hash;
 }
-export const go = (path) => { location.hash = path; };
+const isRead = (path) => path.startsWith('/read/');
+// conta que ainda não pagou: em vez da HQ, abre a tela de pagamento
+export const go = (path) => { if (!(isRead(path) && mustPay())) location.hash = path; };
 let shelf = '/'; // última tela da estante, para onde a leitura volta
 export const goShelf = () => go(shelf);
 
@@ -82,6 +86,19 @@ export default function App() {
   // bloqueada: as HQs baixadas saem deste aparelho. O progresso de leitura fica.
   useEffect(() => { if (block) removeEverything().catch(() => {}); }, [block]);
 
+  // situação do pagamento: ao entrar e ao voltar para o app
+  const { locked } = usePass();
+  useEffect(() => {
+    if (!uid) return;
+    const look = () => { if (document.visibilityState === 'visible') loadPass(uid).catch(() => {}); };
+    look();
+    document.addEventListener('visibilitychange', look);
+    return () => document.removeEventListener('visibilitychange', look);
+  }, [uid]);
+  // chegou na HQ por um link direto, ou a tela foi ligada com ela aberta
+  const barred = !!uid && locked && isRead(route);
+  useEffect(() => { if (barred) { goShelf(); openPaywall(); } }, [barred]);
+
   if (!configured) return <SetupPage onDone={() => setConfigured(true)} />;
   if (session === undefined) return <div className="splash"><div className="spinner" /></div>;
   if (!session) return <><Auth notice={linkError} />{!linkError && <InstallWelcome />}</>;
@@ -94,7 +111,7 @@ export default function App() {
   if (block) return <Blocked reason={block.reason} onRetry={() => blockStatus(uid).then(setBlock).catch(() => {})} />;
   if (/^\/admin(\/|$)/.test(route)) return <Suspense fallback={<div className="splash"><div className="spinner" /></div>}><AdminPage session={session} route={route} /></Suspense>;
   const readMatch = route.match(/^\/read\/([\w-]+)/);
-  if (readMatch) return <Reader key={readMatch[1]} comicId={readMatch[1]} />;
-  shelf = route;
-  return <><Library session={session} route={route} />{route === '/' && <InstallWelcome />}</>;
+  if (readMatch && !barred) return <Reader key={readMatch[1]} comicId={readMatch[1]} />;
+  if (!barred) shelf = route;
+  return <><Library session={session} route={shelf} />{shelf === '/' && <InstallWelcome />}<Paywall nag /></>;
 }

@@ -192,6 +192,14 @@ async function refuseBlocked(c: Caller) {
   if (data?.blocked_at) throw new Refused('Sua conta está bloqueada.', 403, 'conta_bloqueada');
 }
 
+// Tela de pagamento ligada nesta conta e ainda sem pagamento: navega, mas não abre nem baixa HQ.
+// Se o banco não souber responder, a leitura continua como sempre foi.
+async function refuseUnpaid(c: Caller) {
+  const { data, error } = await c.sb.rpc('pass_locked', { p_user: c.id });
+  if (error) console.error('pass_locked', error);
+  else if (data === true) throw new Refused('Libere a leitura para abrir esta HQ.', 402, 'sem_passe');
+}
+
 const actions: Record<string, (c: Caller, body: Record<string, unknown>, ip: string | null) => Promise<unknown>> = { put, confirm, cancel, get, delete: del };
 
 serve('r2', async (body, req) => {
@@ -201,6 +209,7 @@ serve('r2', async (body, req) => {
   if (!run) throw new Refused('Ação inválida');
   const c = await caller(req);
   if (['put', 'confirm', 'get'].includes(body.action as string)) await refuseBlocked(c);
+  if (body.action === 'get') await refuseUnpaid(c);
   const out = await run(c, body, ipOf(req));
   // @ts-ignore EdgeRuntime existe no Supabase
   if (body.action === 'put') globalThis.EdgeRuntime?.waitUntil(sweep(c.sb).catch((e) => console.error('sweep', e)));
