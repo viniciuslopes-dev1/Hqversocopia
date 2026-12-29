@@ -6,7 +6,7 @@ import { formatBytes } from '../lib/meta.js';
 import Sheet from './Sheet.jsx';
 import { IconClose, IconPlus, IconCheck } from './icons.jsx';
 
-export default function UploadSheet({ onClose, onUploaded, extra }) {
+export default function UploadSheet({ onClose, onUploaded, extra, place }) {
   const input = useRef(null);
   const [items, setItems] = useState([]);
   const [running, setRunning] = useState(false);
@@ -38,6 +38,7 @@ export default function UploadSheet({ onClose, onUploaded, extra }) {
           <h2>Adicionar HQs</h2>
           <button className="icon-btn" onClick={onClose} disabled={running} aria-label="Fechar"><IconClose /></button>
         </div>
+        {place && <p className="muted">Vão para <b>{place}</b>.</p>}
         <button className="dropzone" onClick={() => input.current.click()}>
           <IconPlus size={30} />
           <strong>Escolher arquivos</strong>

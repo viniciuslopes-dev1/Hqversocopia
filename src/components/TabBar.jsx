@@ -10,10 +10,10 @@ export const TABS = [
 ];
 
 // Embaixo no celular, no topo em telas largas (styles.css)
-export default function TabBar({ active }) {
+export default function TabBar({ active, tabs = TABS }) {
   return (
     <nav className="tabbar" aria-label="Seções">
-      {TABS.map(({ id, path, label, Icon }) => (
+      {tabs.map(({ id, path, label, Icon }) => (
         <button key={id} className={active === id ? 'on' : ''} aria-current={active === id ? 'page' : undefined}
           onClick={() => (location.hash.slice(1) || '/') === path ? window.scrollTo({ top: 0, behavior: 'smooth' }) : go(path)}>
           <Icon size={23} /><span>{label}</span>

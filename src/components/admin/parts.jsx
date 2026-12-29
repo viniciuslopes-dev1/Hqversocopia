@@ -1,0 +1,126 @@
+// Peças das telas de administração, usadas na cópia (CopyAdmin.jsx) e no app à venda (AdminPage.jsx)
+import { useCallback, useEffect, useRef, useState } from 'react';
+import * as api from '../../lib/admin.js';
+import { signIn } from '../../lib/account.js';
+
+const { fmtDay, fmtTime } = api;
+
+export const Failed = ({ text, onRetry }) => (
+  <div className="card-box" role="alert">
+    <p className="err">{text || 'Não deu para carregar.'}</p>
+    <button className="btn block" onClick={onRetry}>Tentar de novo</button>
+  </div>
+);
+
+// Lista em páginas; uma resposta atrasada de uma busca anterior é ignorada
+export function usePages(fetchPage, deps) {
+  const [s, setS] = useState({ rows: null, more: false, error: null, busy: false });
+  const turn = useRef(0);
+  const load = useCallback(async (prev) => {
+    const mine = ++turn.current;
+    setS((o) => ({ ...o, busy: true, error: null, rows: prev ? o.rows : null }));
+    try {
+      const { rows, more } = await fetchPage(prev || []);
+      if (mine === turn.current) setS({ rows: [...(prev || []), ...rows], more, error: null, busy: false });
+    } catch (e) {
+      if (mine === turn.current) setS((o) => ({ ...o, busy: false, error: e.message }));
+    }
+  }, deps); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { load(); return () => { turn.current++; }; }, [load]);
+  return { ...s, reload: () => load(), next: () => load(s.rows) };
+}
+export function List({ pages, empty, children }) {
+  const { rows, more, error, busy, reload, next } = pages;
+  return (
+    <>
+      {rows && !rows.length && <p className="muted center pad">{empty}</p>}
+      {rows?.length > 0 && <ul className="admin-list">{rows.map(children)}</ul>}
+      {error ? <Failed text={error} onRetry={rows ? next : reload} />
+        : !rows ? <p className="muted">Carregando…</p>
+          : more && <button className="btn block" disabled={busy} onClick={next}>{busy ? 'Carregando…' : 'Mostrar mais'}</button>}
+    </>
+  );
+}
+
+export const Tags = ({ c }) => (
+  <>
+    {c.blocked_at && <span className="tag bad">Bloqueada</span>}
+    {c.deleting_at && <span className="tag bad">Sendo apagada</span>}
+    {c.sub?.attention && <span className="tag bad">Precisa de atenção</span>}
+    {c.is_admin && <span className="tag">Administrador</span>}
+  </>
+);
+
+// ---------- mudanças ----------
+// Se a senha foi digitada há mais de 15 minutos, o servidor recusa e o formulário pede a senha
+export function useChange(email, onDone) {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState(null);
+  const [ask, setAsk] = useState(false);
+  const [password, setPassword] = useState('');
+  const run = async (fn) => {
+    setBusy(true); setErr(null);
+    try {
+      if (ask) {
+        try { await signIn(email, password); }
+        catch (e) { throw new Error(e.code === 'invalid_credentials' ? 'Senha incorreta.' : 'Não deu para conferir a senha. Tente de novo.'); }
+      }
+      await fn();
+      setAsk(false); setPassword('');
+      onDone();
+    } catch (e) {
+      if (e.code === 'login_antigo') setAsk(true);
+      setErr(e.message);
+    } finally { setBusy(false); }
+  };
+  const extra = (
+    <>
+      {ask && <input className="field" type="password" autoComplete="current-password" aria-label="Sua senha" placeholder="Sua senha" value={password} onChange={(e) => setPassword(e.target.value)} required autoFocus />}
+      <div role="status">{err && <p className="err">{err}</p>}</div>
+    </>
+  );
+  return { busy, run, extra };
+}
+// Botão que abre um formulário de confirmação no lugar
+export function Change({ email, label, confirmLabel, danger, text, act, onDone, children }) {
+  const [open, setOpen] = useState(false);
+  const { busy, run, extra } = useChange(email, () => { setOpen(false); onDone(); });
+  if (!open) return <button className={'btn block' + (danger ? ' danger' : '')} onClick={() => setOpen(true)}>{label}</button>;
+  return (
+    <form onSubmit={(e) => { e.preventDefault(); run(act); }}>
+      {text && <p>{text}</p>}
+      {children}
+      {extra}
+      <div className="row-btns">
+        <button type="button" className="btn" disabled={busy} onClick={() => setOpen(false)}>Cancelar</button>
+        <button className={'btn ' + (danger ? 'danger' : 'primary')} disabled={busy}>{busy ? 'Aguarde…' : confirmLabel}</button>
+      </div>
+    </form>
+  );
+}
+
+// Sem serviço de e-mail, a pessoa não receberia o código do cadastro: a conta já nasce confirmada
+export const newPassword = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => 'abcdefghjkmnpqrstuvwxyz23456789'[b % 31]).join('');
+
+export const Rows = ({ items }) => <dl className="admin-rows">{items.filter(Boolean).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>;
+
+// ---------- registro ----------
+// byDay: um título para cada dia
+export function Log({ target = null, byDay = false }) {
+  const pages = usePages(async (prev) => {
+    const rows = await api.log(prev.at(-1)?.id ?? null, target);
+    return { rows, more: rows.length === 50 };
+  }, [target]);
+  return (
+    <List pages={pages} empty="Nada registrado ainda.">
+      {(l, i, all) => (
+        <li key={l.id} className="admin-log">
+          {byDay && (!i || fmtDay(all[i - 1].created_at) !== fmtDay(l.created_at)) && <h2>{fmtDay(l.created_at)}</h2>}
+          <span>{api.logText(l)}</span>
+          {!target && l.target_id && <span className="small">Conta: {l.target_email || `apagada (${l.target_id.slice(0, 8)})`}</span>}
+          <span className="muted small">{fmtTime(l.created_at)} · por {l.admin_email || `conta apagada (${l.admin_id.slice(0, 8)})`}{l.ip ? ` · IP ${l.ip}` : ''}</span>
+        </li>
+      )}
+    </List>
+  );
+}
