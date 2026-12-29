@@ -31,10 +31,10 @@
 .copy-admin .page { max-width: calc(var(--gut) * 2 + 760px); margin: 0 auto; }
 .copy-admin .page > p { margin: 6px 0 0; }
 .copy-admin .page h1.admin-email { font-size: 20px; }
-.copy-admin .block { padding-top: 30px; }
-.copy-admin .block h2 { margin: 0 0 6px; font-family: var(--display); font-weight: 400; font-size: 18px; line-height: 1.2; }
+.copy-admin .part { padding-top: 30px; }
+.copy-admin .part h2 { margin: 0 0 6px; font-family: var(--display); font-weight: 400; font-size: 18px; line-height: 1.2; }
 .copy-admin .page label { font-size: 14px; }
-.block-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.part-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .copy-admin .admin-log h2 { margin: 16px 0 6px; font-family: var(--display); font-weight: 400; font-size: 17px; }
 .copy-admin .bleed { margin: 0 calc(var(--gut) * -1); padding-top: 30px; }
 
@@ -82,3 +82,4 @@
 .access { margin: 10px 6px 16px 0; padding: 16px 18px; border-radius: 14px; background: var(--card); box-shadow: 6px 6px 0 var(--accent); }
 .access p { margin: 8px 0; }
 @media (min-width: 900px) { .copy-admin { padding-bottom: calc(110px + var(--safe-b)); } }
+@media (max-width: 359px) { .fan { width: 96px; } .fan span { width: 74px; right: calc(12px + var(--i) * 12px); } .acervo-hero { padding-left: 16px; } .acervo-hero .btn { padding: 0 12px; } }

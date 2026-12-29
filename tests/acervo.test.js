@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { collectionsOf, editPlan, move, orderPlan, pending, phasesOf, toCsv } from '../src/lib/acervo.js';
+import { collectionsOf, editPlan, mergeLog, move, orderPlan, pending, phasesOf, toCsv } from '../src/lib/acervo.js';
 
 let n = 0;
 const hq = (o) => ({ id: 'h' + ++n, title: 'T', series: 'S', issue: String(n), year: 2015, cover_path: 'x', collection: 'A', arc: 'F1', arc_order: 1, reading_order: n, file_size: 10, ...o });
@@ -51,4 +51,9 @@ test('coleções e fases', () => {
 test('planilha escapa separador, aspas e fórmula', () => {
   const row = toCsv([hq({ title: 'A; "B"', series: '=1+1' })]).split('\r\n')[1];
   assert.ok(row.startsWith('"A; ""B""";\'=1+1;'));
+});
+test('registro: mudanças seguidas do mesmo tipo viram uma linha', () => {
+  const l = (id, action, sec, t) => ({ id, action, admin_id: 'a', created_at: new Date(Date.UTC(2026, 11, 29, 0, 0, sec)).toISOString(), detail: { quantas: 1, titulos: [t] } });
+  const out = mergeLog([l(4, 'copia_editar', 200, 'D'), l(3, 'copia_editar', 12, 'C'), l(2, 'copia_editar', 10, 'B'), l(1, 'copia_apagar', 9, 'A')]);
+  assert.deepEqual(out.map((o) => [o.id, o.detail.quantas]), [[4, 1], [3, 2], [1, 1]]);
 });

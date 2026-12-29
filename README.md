@@ -82,7 +82,8 @@ Em Configurações → Abrir administração, só para quem está em `admins`. Q
 
 - **O que faz:** lista clientes, espaço e assinatura; bloqueia conta; muda o limite; dá e tira acesso de administrador; responde pedidos sobre dados; cuida do catálogo; cria contas de teste.
 - **O que não faz:** mostrar as HQs que o cliente enviou para a própria estante.
-- **Na cópia pessoal** a área só lista as contas da cópia (e as de administrador), bloqueia e desbloqueia. No app à venda, as contas da cópia não aparecem.
+- **Na cópia pessoal** as telas são outras (`src/components/admin/CopyAdmin.jsx`): painel com o que falta arrumar; acervo, para editar várias HQs, mudar a ordem de uma fase, apagar e baixar uma planilha; pessoas, para criar conta, dar senha nova, bloquear e ver quantas HQs cada uma leu, sem os títulos; e registro. No app à venda, as contas da cópia não aparecem.
+- **Criar conta e dar senha nova na cópia** dependem da função `admin` e da migração `20261229050000_admin_copia_pessoas.sql`, publicadas nessa ordem. Sem a migração, o app esconde as duas opções. Senha de administrador não muda por aí.
 - **Mudanças em contas e pedidos** exigem senha digitada nos últimos 15 minutos.
 - **Registro:** `admin_log` guarda quem fez o quê por 5 anos, sem e-mails. Ninguém altera pelo app nem pela chave do servidor.
 - **Eventos de segurança:** `security_events` guarda por 6 meses exclusões e convites, e `access_logs`, quem abriu HQs e de qual IP. Só se leem pelo painel do Supabase.

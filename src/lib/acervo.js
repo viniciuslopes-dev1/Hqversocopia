@@ -105,3 +105,16 @@ const cell = (v) => {
   return /[";\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 export const toCsv = (list) => '\ufeff' + [COLUMNS.map(([h]) => h), ...list.map((c) => COLUMNS.map(([, k]) => c[k]))].map((r) => r.map(cell).join(';')).join('\r\n');
+
+// Uma arrumação grava várias linhas no registro; as seguidas, da mesma pessoa e do mesmo tipo, viram uma.
+export function mergeLog(rows) {
+  const out = [];
+  for (const l of rows) {
+    const last = out.at(-1);
+    if (last && /^copia_/.test(l.action) && last.action === l.action && last.admin_id === l.admin_id && new Date(last.first) - new Date(l.created_at) < 60_000) {
+      last.first = l.created_at;
+      last.detail = { ...last.detail, quantas: last.detail.quantas + l.detail.quantas, titulos: [...(last.detail.titulos || []), ...(l.detail.titulos || [])] };
+    } else out.push({ ...l, first: l.created_at });
+  }
+  return out;
+}

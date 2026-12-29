@@ -54,7 +54,7 @@ export function People({ email, reading }) {
         )}
       </List>
       {sum?.pending.length > 0 && (
-        <section className="block">
+        <section className="part">
           <h2>Ainda sem conta</h2>
           <p className="muted">E-mails liberados que ainda não criaram a conta:</p>
           <ul className="admin-list plain">{sum.pending.map((e) => <li key={e} className="admin-text">{e}</li>)}</ul>
@@ -138,7 +138,7 @@ export function Person({ id, email, reading }) {
 
       {c.is_admin && <p className="muted">Conta de administrador não pode ser bloqueada nem receber senha nova por aqui.</p>}
       {!c.is_admin && reading && (
-        <section className="block">
+        <section className="part">
           <h2>Senha</h2>
           {made && <Access title="Senha trocada" email={c.email} password={made} />}
           <Change email={email} label="Dar uma senha nova" confirmLabel="Trocar senha" act={() => api.setNewPassword(id, pw)}
@@ -149,7 +149,7 @@ export function Person({ id, email, reading }) {
         </section>
       )}
       {!c.is_admin && (
-        <section className="block">
+        <section className="part">
           <h2>Acesso</h2>
           {c.blocked_at ? (
             <Change email={email} label="Desbloquear a conta" confirmLabel="Desbloquear" text="A pessoa volta a abrir a estante e a ler." act={() => api.setBlock(id, false)} onDone={load} />
@@ -162,7 +162,7 @@ export function Person({ id, email, reading }) {
           )}
         </section>
       )}
-      <section className="block">
+      <section className="part">
         <h2>Registro desta conta</h2>
         <Log key={version} target={id} />
       </section>

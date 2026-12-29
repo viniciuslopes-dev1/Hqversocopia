@@ -1,5 +1,5 @@
 // Acervo da cópia: achar, corrigir várias HQs de uma vez, arrumar a ordem de leitura e apagar.
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import * as api from '../../lib/admin.js';
 import { collectionsOf, editPlan, move, orderPlan, pending, phasesOf, toCsv } from '../../lib/acervo.js';
 import { formatBytes } from '../../lib/meta.js';
@@ -12,6 +12,7 @@ import { IconCheck, IconClose, IconDown, IconEdit, IconPlus, IconSearch, IconTra
 import { hqs } from './CopyAdmin.jsx';
 
 const PAGE = 60;
+const cap = (label) => { const l = label.replace(/^que /, ''); return l[0].toUpperCase() + l.slice(1); };
 
 export default function Collection({ comics, covers, filter, setFilter, onOpen, onUpload, onChanged }) {
   const [text, setText] = useState('');
@@ -22,6 +23,9 @@ export default function Collection({ comics, covers, filter, setFilter, onOpen, 
   const [msg, setMsg] = useState(null);
   const [busy, setBusy] = useState(false);
   const { collection, arc, issue } = filter;
+  const tabs = useRef(null);
+  // a coleção escolhida no painel pode estar fora da vista
+  useEffect(() => { const on = tabs.current?.querySelector('.on'); if (on) tabs.current.scrollLeft = on.offsetLeft - 60; }, [collection]);
   const collections = useMemo(() => collectionsOf(comics), [comics]);
   const todo = useMemo(() => pending(comics), [comics]);
   const phases = useMemo(() => (collection ? phasesOf(comics, collection) : []), [comics, collection]);
@@ -88,7 +92,7 @@ export default function Collection({ comics, covers, filter, setFilter, onOpen, 
         <IconSearch size={20} />
         <input type="search" enterKeyHint="search" aria-label="Buscar no acervo" placeholder="Título, série ou coleção" value={text} onChange={(e) => setText(e.target.value)} />
       </label>
-      <div className="filters">
+      <div className="filters" ref={tabs}>
         <button className={!collection ? 'on' : ''} aria-pressed={!collection} onClick={() => setFilter({ collection: '', arc: '', issue })}>Todas</button>
         {collections.map((c) => <button key={c.name} className={collection === c.name ? 'on' : ''} aria-pressed={collection === c.name} onClick={() => setFilter({ collection: c.name, arc: '', issue })}>{c.name}</button>)}
       </div>
@@ -101,8 +105,8 @@ export default function Collection({ comics, covers, filter, setFilter, onOpen, 
         )}
         {(todo.length > 0 || issue) && (
           <select className="sort" aria-label="Para arrumar" value={issue} onChange={(e) => setFilter({ ...filter, issue: e.target.value })}>
-            <option value="">Completas e incompletas</option>
-            {todo.map((t) => <option key={t.id} value={t.id}>Só as {t.label}</option>)}
+            <option value="">Tudo</option>
+            {todo.map((t) => <option key={t.id} value={t.id}>{cap(t.label)}</option>)}
             {issue && !problem && <option value={issue}>Nenhuma pendente</option>}
           </select>
         )}

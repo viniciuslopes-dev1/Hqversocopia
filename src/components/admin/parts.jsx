@@ -1,6 +1,7 @@
 // Peças das telas de administração, usadas na cópia (CopyAdmin.jsx) e no app à venda (AdminPage.jsx)
 import { useCallback, useEffect, useRef, useState } from 'react';
 import * as api from '../../lib/admin.js';
+import { mergeLog } from '../../lib/acervo.js';
 import { signIn } from '../../lib/account.js';
 
 const { fmtDay, fmtTime } = api;
@@ -112,13 +113,13 @@ export function Log({ target = null, byDay = false }) {
     return { rows, more: rows.length === 50 };
   }, [target]);
   return (
-    <List pages={pages} empty="Nada registrado ainda.">
+    <List pages={{ ...pages, rows: pages.rows && mergeLog(pages.rows) }} empty="Nada registrado ainda.">
       {(l, i, all) => (
         <li key={l.id} className="admin-log">
           {byDay && (!i || fmtDay(all[i - 1].created_at) !== fmtDay(l.created_at)) && <h2>{fmtDay(l.created_at)}</h2>}
           <span>{api.logText(l)}</span>
           {!target && l.target_id && <span className="small">Conta: {l.target_email || `apagada (${l.target_id.slice(0, 8)})`}</span>}
-          <span className="muted small">{fmtTime(l.created_at)} · por {l.admin_email || `conta apagada (${l.admin_id.slice(0, 8)})`}{l.ip ? ` · IP ${l.ip}` : ''}</span>
+          <span className="muted small">{byDay ? fmtTime(l.created_at).split(' ').at(-1) : fmtTime(l.created_at)} · por {l.admin_email || `conta apagada (${l.admin_id.slice(0, 8)})`}{l.ip ? ` · IP ${l.ip}` : ''}</span>
         </li>
       )}
     </List>

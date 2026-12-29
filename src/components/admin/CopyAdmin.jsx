@@ -95,7 +95,7 @@ function Dashboard({ comics, covers, reading, openAcervo, onOpen, onUpload }) {
       </section>
 
       {comics.length > 0 && (
-        <section className="block">
+        <section className="part">
           <h2>Para arrumar</h2>
           {todo.length ? (
             <ul className="todo">{todo.map((t) => (
@@ -106,7 +106,7 @@ function Dashboard({ comics, covers, reading, openAcervo, onOpen, onUpload }) {
       )}
 
       {collections.length > 0 && (
-        <section className="block">
+        <section className="part">
           <h2>Coleções</h2>
           <ul className="cols">{collections.map((c) => (
             <li key={c.name}><button onClick={() => openAcervo({ collection: c.name })}>
@@ -122,8 +122,8 @@ function Dashboard({ comics, covers, reading, openAcervo, onOpen, onUpload }) {
       )}
 
       {people && (
-        <section className="block">
-          <div className="block-head"><h2>Pessoas</h2><button className="more" onClick={() => go('/admin/pessoas')}>Ver todas</button></div>
+        <section className="part">
+          <div className="part-head"><h2>Pessoas</h2><button className="more" onClick={() => go('/admin/pessoas')}>Ver todas</button></div>
           <ul className="admin-list">{people.slice(0, 4).map((p) => (
             <li key={p.user_id}><button onClick={() => go('/admin/cliente/' + p.user_id)}>
               <strong>{p.email}</strong>
