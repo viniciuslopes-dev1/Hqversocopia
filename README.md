@@ -53,9 +53,9 @@ O app é estático (`npm run build` gera `dist/`):
 
 No Supabase, em Authentication → URL Configuration, coloque a URL publicada em **Site URL** para o link de confirmação de e-mail voltar para o app.
 
-## Instalar no iPhone
+## Instalar no celular
 
-Abra o endereço publicado no **Safari** → botão **Compartilhar** → **Adicionar à Tela de Início**.
+Ao abrir o site no navegador, uma telinha mostra os passos para Safari e Chrome conforme o aparelho. Fechada, ela volta em uma semana; "Já instalei" a tira de vez. Ela também abre por Configurações → Baixar o app. Os passos ficam em `src/components/InstallSheet.jsx`.
 
 ## Contas de clientes
 

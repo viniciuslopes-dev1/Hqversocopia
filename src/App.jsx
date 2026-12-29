@@ -12,6 +12,7 @@ import Library from './components/Library.jsx';
 import Reader from './components/Reader.jsx';
 import SettingsPage from './components/SettingsPage.jsx';
 import Blocked from './components/Blocked.jsx';
+import { InstallWelcome } from './components/InstallSheet.jsx';
 
 // fora do pacote principal: quase ninguém abre
 const AdminPage = lazy(() => import('./components/admin/AdminPage.jsx'));
@@ -79,7 +80,7 @@ export default function App() {
 
   if (!configured) return <SetupPage onDone={() => setConfigured(true)} />;
   if (session === undefined) return <div className="splash"><div className="spinner" /></div>;
-  if (!session) return <Auth notice={linkError} />;
+  if (!session) return <><Auth notice={linkError} />{!linkError && <InstallWelcome />}</>;
   if (recovering) return <NewPassword email={session.user.email} onDone={() => setRecovering(false)} />;
 
   if (refused === uid) return <WrongApp email={session.user.email} />;
@@ -91,5 +92,5 @@ export default function App() {
   const readMatch = route.match(/^\/read\/([\w-]+)/);
   if (readMatch) return <Reader key={readMatch[1]} comicId={readMatch[1]} />;
   shelf = route;
-  return <Library session={session} route={route} />;
+  return <><Library session={session} route={route} />{route === '/' && <InstallWelcome />}</>;
 }
