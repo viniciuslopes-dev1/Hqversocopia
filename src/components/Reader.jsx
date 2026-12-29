@@ -10,7 +10,7 @@ import { panelZoom, nextPanel } from '../lib/panelView.js';
 import { useReaderSettings } from '../lib/settings.js';
 import { neighbors } from '../lib/neighbors.js';
 import { comicPlace } from '../lib/order.js';
-import { go } from '../App.jsx';
+import { go, goShelf } from '../App.jsx';
 import ReaderSettings from './ReaderSettings.jsx';
 import BubbleLayer from './BubbleLayer.jsx';
 import BubbleEditor from './BubbleEditor.jsx';
@@ -449,7 +449,7 @@ export default function Reader({ comicId }) {
       const step = L.bubbleOn ? L.bubbleStep : L.guided ? L.panelStep : L.turn;
       if (e.key === 'ArrowRight' || e.key === ' ') step(L.rtl ? -1 : 1);
       else if (e.key === 'ArrowLeft') step(L.rtl ? 1 : -1);
-      else if (e.key === 'Escape') go('/');
+      else if (e.key === 'Escape') goShelf();
     };
     addEventListener('keydown', onKey);
     return () => removeEventListener('keydown', onKey);
@@ -507,7 +507,7 @@ export default function Reader({ comicId }) {
     return (
       <div className="reader-msg">
         <p className="err">{error}</p>
-        <button className="btn" onClick={() => go('/')}>Voltar para a estante</button>
+        <button className="btn" onClick={() => goShelf()}>Voltar para a estante</button>
       </div>
     );
   }
@@ -517,7 +517,7 @@ export default function Reader({ comicId }) {
         <div className="spinner" />
         <p>{loading.step}{loading.progress != null ? ` ${Math.round(loading.progress * 100)}%` : ''}</p>
         {loading.progress != null && <div className="bar wide"><i style={{ width: Math.round(loading.progress * 100) + '%' }} /></div>}
-        <button className="btn ghost" onClick={() => go('/')}>Cancelar</button>
+        <button className="btn ghost" onClick={() => goShelf()}>Cancelar</button>
       </div>
     );
   }
@@ -605,7 +605,7 @@ export default function Reader({ comicId }) {
 
       {/* barras */}
       <div className={'reader-top' + (ui ? '' : ' hidden')}>
-        <button className="icon-btn" onClick={() => go('/')} aria-label="Voltar"><IconBack /></button>
+        <button className="icon-btn" onClick={() => goShelf()} aria-label="Voltar"><IconBack /></button>
         <div className="reader-title">
           <strong>{title}</strong>
           {place && <small>{place}</small>}
@@ -663,10 +663,10 @@ export default function Reader({ comicId }) {
       {end && (
         <div className="end-screen" onClick={() => setEnd(false)}>
           <div className="end-card" onClick={(e) => e.stopPropagation()}>
-            <h2>Fim! 🎉</h2>
+            <h2>Fim</h2>
             <p className="muted">Você terminou <strong>{title}</strong>.</p>
             {nb.next && <button className="btn primary block" onClick={() => go('/read/' + nb.next.id)}>Ler a próxima: {nb.next.title}</button>}
-            <button className="btn block" onClick={() => go('/')}>Voltar para a estante</button>
+            <button className="btn block" onClick={() => goShelf()}>Voltar para a estante</button>
             <button className="btn ghost block" onClick={() => setEnd(false)}>Continuar aqui</button>
           </div>
         </div>

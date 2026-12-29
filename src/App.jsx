@@ -26,6 +26,8 @@ function useHashRoute() {
   return hash;
 }
 export const go = (path) => { location.hash = path; };
+let shelf = '/'; // última tela da estante, para onde a leitura volta
+export const goShelf = () => go(shelf);
 
 // Link de e-mail vencido ou já usado: o Supabase volta com o erro no endereço
 const linkError = /[#&]error_code=/.test(location.hash) ? 'Este link venceu ou já foi usado. Entre com sua senha ou peça um código novo.' : null;
@@ -88,5 +90,6 @@ export default function App() {
   if (/^\/admin(\/|$)/.test(route)) return <Suspense fallback={<div className="splash"><div className="spinner" /></div>}><AdminPage session={session} route={route} /></Suspense>;
   const readMatch = route.match(/^\/read\/([\w-]+)/);
   if (readMatch) return <Reader key={readMatch[1]} comicId={readMatch[1]} />;
+  shelf = route;
   return <Library session={session} route={route} />;
 }

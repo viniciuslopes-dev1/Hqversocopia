@@ -429,7 +429,7 @@ function Catalog({ me }) {
       </ul>
       {shown.length > limit && <button className="btn block" onClick={() => setLimit(limit + 100)}>Mostrar mais</button>}
       {adding && <UploadSheet extra={{ in_catalog: true }} onClose={() => setAdding(false)} onUploaded={load} />}
-      {sheet && <ComicSheet comic={sheet} offline={false} onClose={() => setSheet(null)} onOfflineChange={() => {}} onChanged={(c, gone) => { if (gone) setSheet(null); else setSheet(c); load(); }} />}
+      {sheet && <ComicSheet key={sheet.id} comic={sheet} onClose={() => setSheet(null)} onChanged={(c, gone) => { if (gone) setSheet(null); else setSheet(c); load(); }} />}
     </>
   );
 }
