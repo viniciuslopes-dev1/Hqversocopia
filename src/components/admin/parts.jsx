@@ -119,7 +119,7 @@ export function Log({ target = null, byDay = false }) {
           {byDay && (!i || fmtDay(all[i - 1].created_at) !== fmtDay(l.created_at)) && <h2>{fmtDay(l.created_at)}</h2>}
           <span>{api.logText(l)}</span>
           {!target && l.target_id && <span className="small">Conta: {l.target_email || `apagada (${l.target_id.slice(0, 8)})`}</span>}
-          <span className="muted small">{byDay ? fmtTime(l.created_at).split(' ').at(-1) : fmtTime(l.created_at)} · por {l.admin_email || `conta apagada (${l.admin_id.slice(0, 8)})`}{l.ip ? ` · IP ${l.ip}` : ''}</span>
+          <span className="muted small">{byDay ? fmtTime(l.created_at).split(' ').at(-1) : fmtTime(l.created_at)} · por {l.admin_email || 'conta apagada'}{l.ip ? ` · IP ${l.ip}` : ''}</span>
         </li>
       )}
     </List>

@@ -53,7 +53,7 @@ test('planilha escapa separador, aspas e fórmula', () => {
   assert.ok(row.startsWith('"A; ""B""";\'=1+1;'));
 });
 test('registro: mudanças seguidas do mesmo tipo viram uma linha', () => {
-  const l = (id, action, sec, t) => ({ id, action, admin_id: 'a', created_at: new Date(Date.UTC(2026, 11, 29, 0, 0, sec)).toISOString(), detail: { quantas: 1, titulos: [t] } });
+  const l = (id, action, sec, t) => ({ id, action, admin_email: 'a', created_at: new Date(Date.UTC(2026, 11, 29, 0, 0, sec)).toISOString(), detail: { quantas: 1, titulos: [t] } });
   const out = mergeLog([l(4, 'copia_editar', 200, 'D'), l(3, 'copia_editar', 12, 'C'), l(2, 'copia_editar', 10, 'B'), l(1, 'copia_apagar', 9, 'A')]);
   assert.deepEqual(out.map((o) => [o.id, o.detail.quantas]), [[4, 1], [3, 2], [1, 1]]);
 });
