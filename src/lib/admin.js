@@ -32,10 +32,14 @@ export const createTestAccount = (email, password) => callFunction('admin', { ac
 
 // ---------- cópia pessoal ----------
 // Quanto cada conta leu: { id: { lidas, lendo, ultima } }. Nulo se o banco ainda não tem as funções
-// de 20261229050000_admin_copia_pessoas.sql; sem elas, criar conta e dar senha nova não aparecem.
+// de 20261229050000_admin_copia_pessoas.sql; sem elas, os controles
+// de conta aparecem desligados.
 export const reading = () => call('admin_reading', { p_app: APP }).catch((e) => { if (e.code === 'ausente') return null; throw e; });
 export const createCopyAccount = (email, password) => callFunction('admin', { action: 'criar_conta_copia', email, password });
 export const setNewPassword = (id, password) => callFunction('admin', { action: 'nova_senha', userId: id, password });
+export const deleteAccount = (id) => callFunction('admin', { action: 'apagar_conta', userId: id });
+export const endSessions = (id) => call('admin_end_sessions', { p_user: id });
+export const cancelInvite = (email) => call('admin_cancel_invite', { p_email: email });
 
 // Grava um plano de acervo.js: [{ id, patch }]. HQs com a mesma mudança vão juntas, em lotes de 50.
 export async function applyPlan(plan) {
@@ -121,6 +125,9 @@ export function logText({ action, detail }) {
     case 'criar_conta': return 'Criou a conta de teste';
     case 'criar_conta_copia': return 'Criou a conta';
     case 'nova_senha': return 'Deu uma senha nova';
+    case 'desconectar': return 'Desconectou de todos os aparelhos';
+    case 'cancelar_convite': return 'Cancelou um convite';
+    case 'apagar_conta': return 'Apagou a conta';
     case 'copia_adicionar': return `Adicionou ao acervo: ${titles(detail)}`;
     case 'copia_editar': return `Alterou no acervo: ${titles(detail)}`;
     case 'copia_apagar': return `Apagou do acervo: ${titles(detail)}`;

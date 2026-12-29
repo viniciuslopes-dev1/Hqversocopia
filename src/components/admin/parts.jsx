@@ -82,11 +82,11 @@ export function useChange(email, onDone) {
   );
   return { busy, run, extra };
 }
-// Botão que abre um formulário de confirmação no lugar
-export function Change({ email, label, confirmLabel, danger, text, act, onDone, children }) {
+// Botão que abre um formulário de confirmação no lugar. disabled: não abre; blocked: falta preencher algo
+export function Change({ email, label, confirmLabel, danger, text, act, onDone, children, disabled, blocked }) {
   const [open, setOpen] = useState(false);
   const { busy, run, extra } = useChange(email, () => { setOpen(false); onDone(); });
-  if (!open) return <button className={'btn block' + (danger ? ' danger' : '')} onClick={() => setOpen(true)}>{label}</button>;
+  if (!open) return <button className={'btn block' + (danger ? ' danger' : '')} disabled={disabled} onClick={() => setOpen(true)}>{label}</button>;
   return (
     <form onSubmit={(e) => { e.preventDefault(); run(act); }}>
       {text && <p>{text}</p>}
@@ -94,7 +94,7 @@ export function Change({ email, label, confirmLabel, danger, text, act, onDone, 
       {extra}
       <div className="row-btns">
         <button type="button" className="btn" disabled={busy} onClick={() => setOpen(false)}>Cancelar</button>
-        <button className={'btn ' + (danger ? 'danger' : 'primary')} disabled={busy}>{busy ? 'Aguarde…' : confirmLabel}</button>
+        <button className={'btn ' + (danger ? 'danger' : 'primary')} disabled={busy || blocked}>{busy ? 'Aguarde…' : confirmLabel}</button>
       </div>
     </form>
   );

@@ -1,4 +1,4 @@
-// Pessoas com acesso à cópia pessoal
+// Usuários da cópia pessoal: quem tem conta e o que o administrador pode fazer com ela
 import { useCallback, useEffect, useState } from 'react';
 import * as api from '../../lib/admin.js';
 import { byDay } from '../../lib/history.js';
@@ -6,8 +6,8 @@ import { go } from '../../App.jsx';
 import { Change, Failed, List, Log, Rows, Tags, newPassword, usePages } from './parts.jsx';
 
 const { fmtDay, fmtTime } = api;
-const FILTERS = { todos: 'Todas', bloqueados: 'Bloqueadas', admins: 'Administradores' };
-const MANY = 8; // com poucas contas, buscar e filtrar só atrapalha
+const FILTERS = { todos: 'Todos', bloqueados: 'Bloqueados', admins: 'Administradores' };
+const MANY = 5; // com poucas contas, buscar e filtrar só atrapalha
 
 // "hoje", "ontem" ou "em 12/12/2026"
 export function ago(date) {
@@ -17,6 +17,13 @@ export function ago(date) {
 const readText = (r) => (r && (r.lidas || r.lendo)
   ? [r.lidas && `${r.lidas} ${r.lidas === 1 ? 'lida' : 'lidas'}`, r.lendo && `${r.lendo} em andamento`].filter(Boolean).join(' e ') + (r.ultima ? `, leu ${ago(r.ultima)}` : '')
   : 'Ainda não leu nada');
+
+export const accounts = (rows) => {
+  const blocked = rows.filter((r) => r.blocked_at).length;
+  return `${rows.length} ${rows.length === 1 ? 'conta' : 'contas'}${blocked ? `, ${blocked} ${blocked === 1 ? 'bloqueada' : 'bloqueadas'}` : ''}`;
+};
+// O app pode estar publicado antes da parte do servidor
+const Off = ({ reading }) => reading === null && <p className="muted small">Os controles desligados passam a funcionar quando a parte do servidor for publicada.</p>;
 
 export function People({ email, reading }) {
   const [sum, setSum] = useState(null);
@@ -32,9 +39,10 @@ export function People({ email, reading }) {
   }, [search, filter]);
   return (
     <>
-      <h1>Pessoas</h1>
+      <h1>Usuários</h1>
       <p className="muted">Quem tem conta lê o seu acervo inteiro. Só administradores adicionam, editam ou apagam HQs.</p>
-      {reading && <NewAccount email={email} onDone={() => { pages.reload(); loadSum(); }} />}
+      <NewAccount off={!reading} email={email} onDone={() => { pages.reload(); loadSum(); }} />
+      <Off reading={reading} />
       {sum?.clients > MANY && (
         <>
           <input className="field" type="search" aria-label="Buscar por e-mail" placeholder="Buscar por e-mail" autoCapitalize="none" value={text} onChange={(e) => setText(e.target.value)} />
@@ -49,6 +57,7 @@ export function People({ email, reading }) {
               {reading && <span className="small">{readText(reading[c.user_id])}</span>}
               <span className="muted small">{c.last_sign_in_at ? `Último login ${ago(c.last_sign_in_at)}` : 'Nunca entrou'}</span>
               <Tags c={c} />
+              {!c.blocked_at && !c.is_admin && <span className="tag good">Ativa</span>}
             </button>
           </li>
         )}
@@ -57,7 +66,12 @@ export function People({ email, reading }) {
         <section className="part">
           <h2>Ainda sem conta</h2>
           <p className="muted">E-mails liberados que ainda não criaram a conta:</p>
-          <ul className="admin-list plain">{sum.pending.map((e) => <li key={e} className="admin-text">{e}</li>)}</ul>
+          {sum.pending.map((e) => (
+            <div key={e} className="invite">
+              <p className="admin-text">{e}</p>
+              <Change email={email} disabled={!reading} label="Cancelar convite" confirmLabel="Cancelar convite" text={`${e} deixa de poder criar conta.`} act={() => api.cancelInvite(e)} onDone={loadSum} />
+            </div>
+          ))}
         </section>
       )}
     </>
@@ -91,14 +105,14 @@ function Password({ value, onChange }) {
   );
 }
 
-function NewAccount({ email, onDone }) {
+function NewAccount({ email, off, onDone }) {
   const [to, setTo] = useState('');
   const [pw, setPw] = useState(newPassword);
   const [made, setMade] = useState(null);
   return (
     <section className="new-account">
       {made && <Access title="Conta criada" {...made} />}
-      <Change email={email} label="Criar conta" confirmLabel="Criar conta" act={() => api.createCopyAccount(to, pw)}
+      <Change email={email} disabled={off} label="Criar conta" confirmLabel="Criar conta" act={() => api.createCopyAccount(to, pw)}
         onDone={() => { setMade({ email: to.trim().toLowerCase(), password: pw }); setTo(''); setPw(newPassword()); onDone(); }}>
         <label htmlFor="nova-email">E-mail da pessoa</label>
         <input id="nova-email" className="field" type="email" autoCapitalize="none" autoComplete="off" value={to} onChange={(e) => setTo(e.target.value)} required />
@@ -115,6 +129,8 @@ export function Person({ id, email, reading }) {
   const [reason, setReason] = useState('');
   const [pw, setPw] = useState(newPassword);
   const [made, setMade] = useState(null);
+  const [out, setOut] = useState(false);
+  const [word, setWord] = useState('');
   const load = useCallback(() => {
     setErr(null);
     api.client(id).then((r) => { setC(r); setVersion((v) => v + 1); }).catch((e) => setErr(e.message));
@@ -136,16 +152,19 @@ export function Person({ id, email, reading }) {
         ['Conta criada', fmtDay(c.created_at)],
       ]} />
 
-      {c.is_admin && <p className="muted">Conta de administrador não pode ser bloqueada nem receber senha nova por aqui.</p>}
-      {!c.is_admin && reading && (
+      {c.is_admin && <p className="muted">Conta de administrador não pode ser bloqueada, apagada nem receber senha nova por aqui.</p>}
+      {!c.is_admin && (
         <section className="part">
-          <h2>Senha</h2>
+          <h2>Senha e aparelhos</h2>
           {made && <Access title="Senha trocada" email={c.email} password={made} />}
-          <Change email={email} label="Dar uma senha nova" confirmLabel="Trocar senha" act={() => api.setNewPassword(id, pw)}
-            text="Para quando a pessoa esquecer a dela. A senha atual para de funcionar."
+          <Change email={email} disabled={!reading} label="Dar uma senha nova" confirmLabel="Trocar senha" act={() => api.setNewPassword(id, pw)}
+            text="Para quando a pessoa esquecer a dela. A senha atual para de funcionar e a conta sai de todos os aparelhos."
             onDone={() => { setMade(pw); setPw(newPassword()); setVersion((v) => v + 1); }}>
             <Password value={pw} onChange={setPw} />
           </Change>
+          <Change email={email} disabled={!reading} label="Desconectar de todos os aparelhos" confirmLabel="Desconectar" act={() => api.endSessions(id)} onDone={() => { setOut(true); setVersion((v) => v + 1); }}
+            text="A pessoa precisa entrar de novo com a senha dela. Quem está com o app aberto pode levar até uma hora para sair." />
+          <div role="status">{out && <p className="ok">Conta desconectada.</p>}</div>
         </section>
       )}
       {!c.is_admin && (
@@ -160,6 +179,12 @@ export function Person({ id, email, reading }) {
               <textarea id="reason" className="field" rows={3} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} required />
             </Change>
           )}
+          <Change email={email} disabled={!reading} danger blocked={word.trim().toLowerCase() !== 'apagar'} label="Apagar a conta" confirmLabel="Apagar conta" act={() => api.deleteAccount(id)} onDone={() => go('/admin/usuarios')}
+            text="Apaga o login e o progresso de leitura desta pessoa. O seu acervo não muda. Não dá para desfazer.">
+            <label htmlFor="apagar-conta">Para confirmar, escreva apagar</label>
+            <input id="apagar-conta" className="field" autoCapitalize="none" autoCorrect="off" autoComplete="off" value={word} onChange={(e) => setWord(e.target.value)} />
+          </Change>
+          <Off reading={reading} />
         </section>
       )}
       <section className="part">

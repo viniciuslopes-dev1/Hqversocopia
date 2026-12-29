@@ -1,4 +1,4 @@
-// Administração da cópia pessoal: painel, acervo, pessoas e registro.
+// Administração da cópia pessoal: painel, acervo, usuários e registro.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import * as api from '../../lib/admin.js';
 import { collectionsOf, pending } from '../../lib/acervo.js';
@@ -12,13 +12,13 @@ import TabBar from '../TabBar.jsx';
 import UploadSheet from '../UploadSheet.jsx';
 import { IconBack, IconBook, IconHistory, IconHome, IconPeople, IconPlus } from '../icons.jsx';
 import Collection from './Collection.jsx';
-import { People, Person, ago } from './People.jsx';
+import { People, Person, accounts, ago } from './People.jsx';
 import { Failed, Log } from './parts.jsx';
 
 const TABS = [
   { id: 'painel', path: '/admin', label: 'Painel', Icon: IconHome },
   { id: 'acervo', path: '/admin/acervo', label: 'Acervo', Icon: IconBook },
-  { id: 'pessoas', path: '/admin/pessoas', label: 'Pessoas', Icon: IconPeople },
+  { id: 'usuarios', path: '/admin/usuarios', label: 'Usuários', Icon: IconPeople },
   { id: 'registro', path: '/admin/registro', label: 'Registro', Icon: IconHistory },
 ];
 export const hqs = (n) => `${n.toLocaleString('pt-BR')} ${n === 1 ? 'HQ' : 'HQs'}`;
@@ -27,7 +27,7 @@ export default function CopyAdmin({ session, route }) {
   const [comics, setComics] = useState(null);
   const [covers, setCovers] = useState({});
   const [error, setError] = useState(null);
-  const [reading, setReading] = useState(null); // nulo: o banco ainda não tem as funções novas
+  const [reading, setReading] = useState(); // nulo: o banco ainda não tem as funções novas
   const [sheet, setSheet] = useState(null);
   const [upload, setUpload] = useState(null); // { extra, place }
   const [filter, setFilter] = useState({ collection: '', arc: '', issue: '' });
@@ -40,10 +40,11 @@ export default function CopyAdmin({ session, route }) {
       coverUrls(list).then(setCovers).catch(() => {});
     } catch (e) { setError(e.offline ? e.message : 'Não deu para carregar o acervo.'); }
   }, []);
-  useEffect(() => { load(); api.reading().then(setReading).catch(() => {}); }, [load]);
+  const loadReading = useCallback(() => { api.reading().then(setReading).catch(() => {}); }, []);
+  useEffect(() => { load(); loadReading(); }, [load, loadReading]);
 
   const id = route.match(/^\/admin\/cliente\/([\w-]+)$/)?.[1];
-  const view = id ? 'pessoas' : TABS.find((t) => t.path === route)?.id || 'painel';
+  const view = id ? 'usuarios' : TABS.find((t) => t.path === route)?.id || 'painel';
   useEffect(() => { window.scrollTo(0, 0); setSheet(null); }, [route]);
   const openAcervo = (f) => { setFilter({ collection: '', arc: '', issue: '', ...f }); go('/admin/acervo'); };
   const email = session.user.email;
@@ -51,7 +52,7 @@ export default function CopyAdmin({ session, route }) {
   const needsComics = view === 'painel' || view === 'acervo';
   let body;
   if (id) body = <Person key={id} id={id} email={email} reading={reading} />;
-  else if (view === 'pessoas') body = <People email={email} reading={reading} />;
+  else if (view === 'usuarios') body = <People email={email} reading={reading} />;
   else if (view === 'registro') body = <><h1>Registro</h1><p className="muted">O que os administradores mudaram, do mais recente para o mais antigo.</p><Log byDay /></>;
   else if (!comics) body = error ? <Failed text={error} onRetry={load} /> : <p className="muted">Carregando…</p>;
   else if (view === 'acervo') body = <Collection {...{ comics, covers, filter, setFilter }} onOpen={setSheet} onUpload={setUpload} onChanged={load} />;
@@ -60,7 +61,7 @@ export default function CopyAdmin({ session, route }) {
   return (
     <main className={'library admin copy-admin view-' + view}>
       <header className="topbar">
-        <button className="icon-btn" onClick={() => go(id ? '/admin/pessoas' : '/settings')} aria-label="Voltar"><IconBack /></button>
+        <button className="icon-btn" onClick={() => go(id ? '/admin/usuarios' : '/settings')} aria-label="Voltar"><IconBack /></button>
         <span className="topbar-title">{id ? 'Conta' : 'Administração'}</span>
         <TabBar active={view} tabs={TABS} />
         <div className="spacer" />
@@ -123,7 +124,8 @@ function Dashboard({ comics, covers, reading, openAcervo, onOpen, onUpload }) {
 
       {people && (
         <section className="part">
-          <div className="part-head"><h2>Pessoas</h2><button className="more" onClick={() => go('/admin/pessoas')}>Ver todas</button></div>
+          <div className="part-head"><h2>Usuários</h2><button className="more" onClick={() => go('/admin/usuarios')}>Ver todos</button></div>
+          <p className="muted">{accounts(people)}</p>
           <ul className="admin-list">{people.slice(0, 4).map((p) => (
             <li key={p.user_id}><button onClick={() => go('/admin/cliente/' + p.user_id)}>
               <strong>{p.email}</strong>

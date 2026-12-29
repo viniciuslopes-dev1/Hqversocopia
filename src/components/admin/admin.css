@@ -78,6 +78,9 @@
 .pickbar .btn { flex: 1; padding: 0 12px; background-color: var(--bg2); }
 .pickbar .btn.primary { background: var(--accent); }
 
+.tag.good { background: color-mix(in srgb, var(--ok) 18%, transparent); color: var(--ok); }
+.invite { padding: 10px 0 16px; border-bottom: 1px solid var(--line); }
+.invite p { margin: 0; }
 .new-account { margin-top: 14px; }
 .access { margin: 10px 6px 16px 0; padding: 16px 18px; border-radius: 14px; background: var(--card); box-shadow: 6px 6px 0 var(--accent); }
 .access p { margin: 8px 0; }
