@@ -1,36 +1,26 @@
-import { useRef, useState } from 'react';
 import { go } from '../App.jsx';
 import { comicPlace } from '../lib/order.js';
 import { pagePct } from './ComicCard.jsx';
 import Cover from './Cover.jsx';
 
-// Destaques do início: a HQ em andamento e a próxima de cada coleção
+// Destaques do início: a HQ em andamento e a próxima de cada coleção.
+// A ponta do cartão seguinte aparece na borda; tocar nela traz o cartão.
 export default function Hero({ slides, covers, onMenu }) {
-  const track = useRef(null);
-  const [at, setAt] = useState(0);
-  const show = (i) => track.current.scrollTo({ left: i * track.current.clientWidth, behavior: 'smooth' });
   return (
     <section className="hero" aria-label="Destaques">
-      <div className="hero-frame">
-        <div className="hero-track" ref={track} onScroll={(e) => setAt(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}>
-          {slides.map((s, i) => (s.kind === 'resume'
-            ? <Resume key="resume" comic={s.comic} cover={covers[s.comic.id]} onMenu={() => onMenu(s.comic)} hidden={i !== at} />
-            : <Next key={s.name} {...s} cover={covers[s.comic.id]} hidden={i !== at} />))}
-        </div>
-      </div>
-      {slides.length > 1 && (
-        <div className="hero-dots">
-          {slides.map((s, i) => <button key={i} className={i === at ? 'on' : ''} aria-label={`Destaque ${i + 1} de ${slides.length}`} aria-current={i === at} onClick={() => show(i)} />)}
-        </div>
-      )}
+      {slides.map((s) => (s.kind === 'resume'
+        ? <Resume key="resume" comic={s.comic} cover={covers[s.comic.id]} onMenu={() => onMenu(s.comic)} />
+        : <Next key={s.name} {...s} cover={covers[s.comic.id]} />))}
     </section>
   );
 }
 
-function Resume({ comic, cover, onMenu, hidden }) {
+const bring = (e) => e.currentTarget.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'start' });
+
+function Resume({ comic, cover, onMenu }) {
   const place = comicPlace(comic);
   return (
-    <article className="slide resume" inert={hidden}>
+    <article className="slide resume" onClick={bring}>
       <div className="slide-text">
         <span className="balloon">Continue lendo</span>
         <h2>{comic.title}</h2>
@@ -43,9 +33,9 @@ function Resume({ comic, cover, onMenu, hidden }) {
   );
 }
 
-function Next({ name, comic, read, cover, hidden }) {
+function Next({ name, comic, read, cover }) {
   return (
-    <article className="slide" inert={hidden}>
+    <article className="slide" onClick={bring}>
       <div className="slide-art"><Cover src={cover} /></div>
       <div className="slide-text">
         <span className="balloon">{read ? 'Próxima da coleção' : 'Comece por aqui'}</span>
