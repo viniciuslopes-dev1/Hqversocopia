@@ -78,6 +78,28 @@ export function People({ email, reading }) {
   );
 }
 
+const PAID = { pending: 'Esperando o pagamento', paid: 'Pago', canceled: 'Cancelado' };
+// Tela de pagamento, no ambiente de testes do Asaas. Vale para a conta do próprio administrador também.
+function PassTest({ id, email, onDone }) {
+  const [p, setP] = useState();
+  const load = useCallback(() => { api.pass(id).then(setP).catch(() => {}); }, [id]);
+  useEffect(load, [load]);
+  if (p === undefined) return null;
+  const done = () => { load(); onDone(); };
+  return (
+    <section className="part">
+      <h2>Tela de pagamento (teste)</h2>
+      <p className="muted">{p?.on ? 'Ligada: a pessoa navega, mas só abre as HQs depois do pagamento de teste.' : 'Desligada: a conta lê tudo sem pagar.'}</p>
+      {p?.on && <Rows items={[['Pagamento', p.last && p.last.status !== 'canceled' ? `${PAID[p.last.status]}, ${p.last.method === 'PIX' ? 'Pix' : 'cartão'}` : 'Nenhum ainda'], p.last?.paid_at && p.last.status === 'paid' && ['Pago em', fmtTime(p.last.paid_at)]]} />}
+      {p?.on && p.last?.status === 'paid' && <Change email={email} label="Testar de novo" confirmLabel="Recomeçar" text="O pagamento de teste deixa de valer e a tela volta a aparecer nesta conta." act={() => api.setPass(id, true)} onDone={done} />}
+      {p?.on
+        ? <Change email={email} label="Desligar a tela de pagamento" confirmLabel="Desligar" text="A conta volta a ler tudo sem pagar." act={() => api.setPass(id, false)} onDone={done} />
+        : <Change email={email} disabled={!p} label="Ligar a tela de pagamento" confirmLabel="Ligar" text="A conta continua navegando, mas para de abrir HQs até fazer o pagamento de teste. Nenhum dinheiro é cobrado." act={() => api.setPass(id, true)} onDone={done} />}
+      <Off reading={p} />
+    </section>
+  );
+}
+
 // Acesso pronto para mandar à pessoa. A senha não aparece de novo depois de sair da tela.
 function Access({ title, email, password }) {
   const [copied, setCopied] = useState(false);
@@ -187,6 +209,7 @@ export function Person({ id, email, reading }) {
           <Off reading={reading} />
         </section>
       )}
+      <PassTest id={id} email={email} onDone={() => setVersion((v) => v + 1)} />
       <section className="part">
         <h2>Registro desta conta</h2>
         <Log key={version} target={id} />

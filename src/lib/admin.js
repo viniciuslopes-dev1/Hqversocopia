@@ -40,6 +40,9 @@ export const setNewPassword = (id, password) => callFunction('admin', { action: 
 export const deleteAccount = (id) => callFunction('admin', { action: 'apagar_conta', userId: id });
 export const endSessions = (id) => call('admin_end_sessions', { p_user: id });
 export const cancelInvite = (email) => call('admin_cancel_invite', { p_email: email });
+// Tela de pagamento (teste) desta conta: { on, last }. Nulo se o banco ainda não tem o passe.
+export const pass = (id) => call('admin_pass', { p_user: id }).catch((e) => { if (e.code === 'ausente') return null; throw e; });
+export const setPass = (id, on) => call('admin_set_pass', { p_user: id, p_on: on });
 
 // Grava um plano de acervo.js: [{ id, patch }]. HQs com a mesma mudança vão juntas, em lotes de 50.
 export async function applyPlan(plan) {
@@ -128,6 +131,8 @@ export function logText({ action, detail }) {
     case 'desconectar': return 'Desconectou de todos os aparelhos';
     case 'cancelar_convite': return 'Cancelou um convite';
     case 'apagar_conta': return 'Apagou a conta';
+    case 'passe_ligar': return 'Ligou a tela de pagamento (teste)';
+    case 'passe_desligar': return 'Desligou a tela de pagamento (teste)';
     case 'copia_adicionar': return `Adicionou ao acervo: ${titles(detail)}`;
     case 'copia_editar': return `Alterou no acervo: ${titles(detail)}`;
     case 'copia_apagar': return `Apagou do acervo: ${titles(detail)}`;
