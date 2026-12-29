@@ -25,3 +25,9 @@ export const IconPeople = (p) => <I {...p}><circle cx="9" cy="8" r="3.5" /><path
 export const IconList = (p) => <I {...p} d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" />;
 export const IconUp = (p) => <I {...p} d="m6 15 6-6 6 6" />;
 export const IconDown = (p) => <I {...p} d="m6 9 6 6 6-6" />;
+export const IconShare = (p) => <I {...p} d="M12 15V3m0 0L8 7m4-4 4 4M8 10H5v11h14V10h-3" />;
+export const IconMenu = (p) => <I {...p} d="M4 7h16M4 12h16M4 17h16" />;
+export const IconAddSquare = (p) => <I {...p}><rect x="3" y="3" width="18" height="18" rx="4" /><path d="M12 8v8M8 12h8" /></I>;
+export const IconMoreVertical = (p) => <I {...p}><circle cx="12" cy="5" r="1.4" fill="currentColor" /><circle cx="12" cy="12" r="1.4" fill="currentColor" /><circle cx="12" cy="19" r="1.4" fill="currentColor" /></I>;
+export const IconInstall = (p) => <I {...p} d="M12 3v10m0 0-4-4m4 4 4-4M21 12v7H3V5h4" />;
+export const IconDock = (p) => <I {...p}><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M7 16h10" /></I>;

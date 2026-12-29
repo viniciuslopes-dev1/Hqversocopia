@@ -314,6 +314,19 @@ img { display: block; }
 .upload-list li.done .up-step { color: var(--ok); }
 .upload-list li.error .up-step { color: var(--danger); }
 
+/* como baixar o app */
+.install-sheet h2 { margin: 10px 0 4px; font-family: var(--display); font-weight: 400; font-size: 21px; line-height: 1.2; }
+.install-sheet p { margin: 0; }
+.install-sheet .seg { margin: 16px 0 0; }
+.install-sheet .seg button { height: 44px; }
+.install-sheet .install-note { margin-top: 14px; color: var(--accent); font-weight: 600; }
+.install-steps { list-style: none; margin: 20px 0 6px; padding: 0; display: grid; gap: 18px; }
+.install-steps li { display: flex; align-items: center; gap: 14px; font-size: 16px; }
+.install-steps small { display: block; margin-top: 3px; font-size: 13px; color: var(--muted); }
+.install-steps small svg { vertical-align: -2px; }
+.install-icon { flex: none; width: 48px; height: 48px; border-radius: 12px; display: grid; place-items: center; background: var(--text); color: var(--ink); }
+.install-sheet > .btn.primary { height: 50px; margin-top: 18px; }
+
 /* detalhes da HQ */
 html:has(.sheet-backdrop) { overflow: hidden; }
 .comic-sheet { max-height: 92dvh; max-width: 640px; padding: 0 0 calc(24px + var(--safe-b)); border: 0; --gut: 18px; }
