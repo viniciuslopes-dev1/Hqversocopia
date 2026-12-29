@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, useCallback } from 'react';
 import { listComics, coverUrls } from '../lib/library.js';
+import { sb } from '../lib/supabase.js';
 import { cachedIds } from '../lib/cache.js';
 import { naturalCompare } from '../lib/natural.js';
 import { byReadingOrder, comicLabel, comicPlace } from '../lib/order.js';
@@ -27,7 +28,16 @@ const EMPTY = {
 const SORTS = { recent: 'Recentes', title: 'Título', series: 'Série e número', last: 'Lidas por último' };
 const enc = encodeURIComponent;
 
-export default function Library({ route }) {
+export default function Library({ route, session }) {
+  const [canManage, setCanManage] = useState(false);
+  useEffect(() => {
+    let active = true;
+    setCanManage(false);
+    sb().rpc('is_admin').then(({ data, error }) => {
+      if (active && !error) setCanManage(data === true);
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [session?.user?.id]);
   const [comics, setComics] = useState(null);
   const [covers, setCovers] = useState({});
   const [offline, setOffline] = useState(new Set());
@@ -149,7 +159,7 @@ export default function Library({ route }) {
       )}
       <div className="spacer" />
       {view === 'home' && <button className="icon-btn" onClick={() => go('/settings')} aria-label="Configurações"><IconGear /></button>}
-      {view === 'home' && <button className="btn primary small" onClick={() => setShowUpload(true)}><IconPlus size={18} /> Adicionar</button>}
+      {view === 'home' && canManage && <button className="btn primary small" onClick={() => setShowUpload(true)}><IconPlus size={18} /> Adicionar</button>}
     </header>
   );
 
@@ -161,8 +171,8 @@ export default function Library({ route }) {
       <div className="empty">
         <IconBook size={56} />
         <h2>Sua estante está vazia</h2>
-        <p className="muted">Adicione HQs em CBZ, CBR, CB7, CBT ou PDF. A capa e as páginas são lidas automaticamente.</p>
-        <button className="btn primary" onClick={() => setShowUpload(true)}><IconPlus size={18} /> Adicionar HQs</button>
+        <p className="muted">{canManage ? "Adicione HQs em CBZ, CBR, CB7, CBT ou PDF. A capa e as páginas são lidas automaticamente." : "As HQs aparecem aqui quando o administrador as adicionar."}</p>
+        {canManage && <button className="btn primary" onClick={() => setShowUpload(true)}><IconPlus size={18} /> Adicionar HQs</button>}
       </div>
     );
   } else if (view === 'collection') {
@@ -284,7 +294,7 @@ export default function Library({ route }) {
       {header}
       {error && <div className="banner err">Não consegui carregar a estante: {error}</div>}
       {body}
-      {showUpload && <UploadSheet onClose={() => setShowUpload(false)} onUploaded={(c) => { setComics((l) => [c, ...(l || [])]); coverUrls([c]).then((u) => setCovers((o) => ({ ...o, ...u }))); setOffline((s) => new Set([...s, c.id])); }} />}
+      {canManage && showUpload && <UploadSheet onClose={() => setShowUpload(false)} onUploaded={(c) => { setComics((l) => [c, ...(l || [])]); coverUrls([c]).then((u) => setCovers((o) => ({ ...o, ...u }))); setOffline((s) => new Set([...s, c.id])); }} />}
       {sheet && <ComicSheet comic={sheet} cover={covers[sheet.id]} offline={offline.has(sheet.id)} onClose={() => setSheet(null)} onChanged={onChanged} onOfflineChange={(id, on) => setOffline((s) => { const n = new Set(s); on ? n.add(id) : n.delete(id); return n; })} />}
     </main>
   );
