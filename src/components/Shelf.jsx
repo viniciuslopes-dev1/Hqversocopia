@@ -52,7 +52,7 @@ export function Stack({ name, items, covers, onOpen, onHold, position }) {
 export function Backdrop({ cover }) {
   const shade = useRef(null);
   useEffect(() => {
-    const on = () => { shade.current.style.opacity = Math.max(0, Math.min(1, window.scrollY / 420)); };
+    const on = () => { shade.current.style.opacity = Math.max(0, Math.min(1, window.scrollY / 260)); };
     on();
     addEventListener('scroll', on, { passive: true });
     return () => removeEventListener('scroll', on);
