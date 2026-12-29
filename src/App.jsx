@@ -3,6 +3,7 @@ import { sb, getConfig, storedSession } from './lib/supabase.js';
 import { blockStatus, claimDevice, savedBlock, wrongApp } from './lib/account.js';
 import { isOnline } from './lib/online.js';
 import { startSync } from './lib/sync.js';
+import { removeEverything } from './lib/downloads.js';
 import Auth from './components/Auth.jsx';
 import NewPassword from './components/NewPassword.jsx';
 import AccountPage from './components/AccountPage.jsx';
@@ -65,7 +66,7 @@ export default function App() {
   // envia o que foi lido offline e continua os downloads que faltaram
   useEffect(() => { if (uid) return startSync(); }, [uid]);
 
-  // confere o bloqueio ao abrir e ao voltar para o app
+  // confere o bloqueio ao abrir, ao voltar para o app e de tempos em tempos com ele aberto
   const [block, setBlock] = useState(null);
   useEffect(() => {
     if (!uid) return;
@@ -73,10 +74,13 @@ export default function App() {
     setBlock(savedBlock(uid));
     const look = () => { if (document.visibilityState === 'visible') blockStatus(uid).then((b) => on && setBlock(b)).catch(() => {}); };
     look();
+    const timer = setInterval(look, 5 * 60_000);
     document.addEventListener('visibilitychange', look);
     addEventListener('online', look);
-    return () => { on = false; document.removeEventListener('visibilitychange', look); removeEventListener('online', look); };
+    return () => { on = false; clearInterval(timer); document.removeEventListener('visibilitychange', look); removeEventListener('online', look); };
   }, [uid]);
+  // bloqueada: as HQs baixadas saem deste aparelho. O progresso de leitura fica.
+  useEffect(() => { if (block) removeEverything().catch(() => {}); }, [block]);
 
   if (!configured) return <SetupPage onDone={() => setConfigured(true)} />;
   if (session === undefined) return <div className="splash"><div className="spinner" /></div>;

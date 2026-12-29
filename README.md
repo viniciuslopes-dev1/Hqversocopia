@@ -88,7 +88,7 @@ Em Configurações → Abrir administração, só para quem está em `admins`. Q
 - **Registro:** `admin_log` guarda quem fez o quê por 5 anos, sem e-mails. Ninguém altera pelo app nem pela chave do servidor.
 - **Eventos de segurança:** `security_events` guarda por 6 meses exclusões e convites, e `access_logs`, quem abriu HQs e de qual IP. Só se leem pelo painel do Supabase.
 - **Limite de pedidos:** `rate_limit_hit` conta por conta e por ação. Excluir e criar conta param se a contagem falhar; ler continua.
-- **Conta bloqueada:** não lê, não baixa nem envia. Ainda baixa os próprios dados, faz pedidos, cancela a assinatura e apaga a conta. Um link de download já entregue vale até uma hora. A cobrança não para sozinha.
+- **Conta bloqueada:** não lê, não baixa nem envia. As HQs já baixadas saem do aparelho assim que o app fala com o servidor. Aparelho que fica sem internet não sabe do bloqueio e continua lendo o que baixou até se conectar. Ainda baixa os próprios dados, faz pedidos, cancela a assinatura e apaga a conta. Um link de download já entregue vale até uma hora. A cobrança não para sozinha.
 - **Primeiro administrador num banco vazio:** a migração do catálogo só promove quem já tem HQs, então um banco novo começa sem nenhum. No SQL Editor do Supabase, libere o seu e-mail, crie a conta (pelo app ou em Authentication → Users) e promova. Os outros administradores saem da própria tela.
 
   ```sql

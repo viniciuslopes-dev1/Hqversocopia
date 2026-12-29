@@ -174,7 +174,7 @@ export function Person({ id, email, reading }) {
             <Change email={email} label="Desbloquear a conta" confirmLabel="Desbloquear" text="A pessoa volta a abrir a estante e a ler." act={() => api.setBlock(id, false)} onDone={load} />
           ) : (
             <Change email={email} danger label="Bloquear a conta" confirmLabel="Bloquear" act={() => api.setBlock(id, true, reason)} onDone={() => { setReason(''); load(); }}
-              text="A pessoa deixa de abrir a estante, ler e baixar HQs. Nada é apagado. Ela ainda consegue baixar os próprios dados e apagar a conta.">
+              text="A pessoa deixa de abrir a estante, ler e baixar HQs, e as já baixadas são apagadas do aparelho dela assim que ele tiver internet. Nada é apagado da sua estante. Ela ainda consegue baixar os próprios dados e apagar a conta.">
               <label htmlFor="reason">Motivo (a pessoa vai ler)</label>
               <textarea id="reason" className="field" rows={3} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} required />
             </Change>
