@@ -1,3 +1,4 @@
+import './promiseCompat.js';
 // Abre arquivos de HQ (CBZ/ZIP, CBR/RAR, CB7/7z, CBT/TAR e PDF) e entrega as páginas como imagens.
 import { unzipSync } from 'fflate';
 import { naturalCompare } from './natural.js';
@@ -107,8 +108,9 @@ async function openLibarchive(blob) {
 let pdfjs = null;
 async function loadPdf() {
   if (!pdfjs) {
-    pdfjs = await import('pdfjs-dist');
-    pdfjs.GlobalWorkerOptions.workerSrc = new URL('pdfjs-dist/build/pdf.worker.min.mjs', import.meta.url).href;
+    const lib = await import('pdfjs-dist/legacy/build/pdf.mjs');
+    lib.GlobalWorkerOptions.workerSrc = (await import('./pdfWorker.js?worker&url')).default;
+    pdfjs = lib;
   }
   return pdfjs;
 }
