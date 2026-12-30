@@ -11,6 +11,7 @@ import { useReaderSettings } from '../lib/settings.js';
 import { neighbors } from '../lib/neighbors.js';
 import { comicPlace } from '../lib/order.js';
 import { go, goShelf } from '../App.jsx';
+import { openPaywall } from '../lib/pass.js';
 import ReaderSettings from './ReaderSettings.jsx';
 import BubbleLayer from './BubbleLayer.jsx';
 import BubbleEditor from './BubbleEditor.jsx';
@@ -70,6 +71,7 @@ export default function Reader({ comicId }) {
         setBook(opened);
         if (row.page_count !== opened.pageCount) updateComic(row.id, { page_count: opened.pageCount }).catch(() => {});
       } catch (e) {
+        if (alive && e.code === 'sem_passe') { openPaywall(); goShelf(); return; } // o servidor barrou: ainda não pagou
         if (alive) setError(e.message || String(e));
       }
     })();

@@ -17,7 +17,7 @@ const ID = new RegExp(`^${UUID}$`);
 const REFUSALS: Record<string, [string, number]> = {
   so_leitura: ['Sua conta só lê esta estante.', 403],
   conta_encerrada: ['Esta conta está sendo encerrada.', 403],
-  sem_assinatura: ['Sua assinatura não está ativa. As HQs que você já tem continuam disponíveis. Para enviar novas, abra Configurações, Minha conta e veja a seção Assinatura.', 402],
+  sem_assinatura: ['Para enviar HQs, libere o app com o pagamento único.', 402],
   tamanho_invalido: ['O arquivo está vazio.', 400],
   arquivo_grande: ['O arquivo passa do tamanho máximo aceito.', 413],
   ja_enviado: ['Esta HQ já foi enviada.', 409],
@@ -34,7 +34,7 @@ const denied = () => new Refused('Acesso negado', 403, 'acesso_negado');
 
 // Chaves pedidas pelo app: cada uma tem de ser de quem pediu, de uma estante liberada para
 // quem pediu ou, se "catalog" permitir, de uma HQ do catálogo
-async function keysOf(c: Caller, v: unknown, owners: string[], catalog: boolean) {
+async function keysOf(c: Caller, v: unknown, owners: string[], catalog: boolean, licensed = false) {
   if (!Array.isArray(v) || !v.length || v.length > 50) throw new Refused('Chaves inválidas');
   const others = v.filter((k) => {
     const m = typeof k === 'string' ? k.match(KEY) : null;
@@ -43,7 +43,9 @@ async function keysOf(c: Caller, v: unknown, owners: string[], catalog: boolean)
   });
   if (others.length) {
     if (!catalog) throw denied();
-    const { data, error } = await c.sb.from('comics').select('file_path').eq('in_catalog', true).in('file_path', others);
+    let q = c.sb.from('comics').select('file_path').eq('in_catalog', true).in('file_path', others);
+    if (licensed) q = q.neq('license', 'sem_licenca'); // cliente só recebe HQ com direito de distribuição
+    const { data, error } = await q;
     if (error) throw error;
     const found = new Set(data.map((r) => r.file_path));
     if (others.some((k) => !found.has(k))) throw denied();
@@ -113,13 +115,15 @@ async function get(c: Caller, body: Record<string, unknown>, ip: string | null) 
     owners.push(...(data || []).map((m) => m.owner_id));
   }
   // o catálogo é do app à venda: conta da cópia não lê
-  const keys = await keysOf(c, body.keys, owners, !inCopy || await isAdmin(c));
+  const adm = await isAdmin(c);
+  const keys = await keysOf(c, body.keys, owners, !inCopy || adm, !adm);
+  if (!inCopy && !adm && keys.some((k) => !k.startsWith(c.id + '/'))) await refuseUnpaid(c);
   // só arquivo conferido: um envio não confirmado não serve de depósito
   const { data, error } = await c.sb.from('uploads').select('object_key, app').eq('status', 'stored').in('object_key', keys);
   if (error) throw error;
   const stored = new Map(data.map((u) => [u.object_key, u.app as r2.App]));
   if (keys.some((k) => !stored.has(k))) throw new Refused('Este arquivo não está mais na estante.', 404, 'nao_encontrado');
-  if (inCopy && !(await isAdmin(c)) && keys.some((k) => stored.get(k) !== 'copia')) throw denied();
+  if (inCopy && !adm && keys.some((k) => stored.get(k) !== 'copia')) throw denied();
   const seen = await c.sb.rpc('note_access', { p_user: c.id, p_ip: ip });
   if (seen.error) console.error('note_access', seen.error); // sem o registro, a leitura continua
   return { urls: await Promise.all(keys.map((k) => r2.store(stored.get(k)!).signGet(k))) };
@@ -190,6 +194,13 @@ async function refuseBlocked(c: Caller) {
   const { data, error } = await c.sb.from('accounts').select('blocked_at').eq('user_id', c.id).maybeSingle();
   if (error) throw error;
   if (data?.blocked_at) throw new Refused('Sua conta está bloqueada.', 403, 'conta_bloqueada');
+}
+
+// Catálogo é só para quem pagou. As HQs que a própria pessoa enviou abrem sempre.
+async function refuseUnpaid(c: Caller) {
+  const { data, error } = await c.sb.rpc('has_active_subscription', { uid: c.id });
+  if (error) throw error;
+  if (data !== true) throw new Refused('Libere a leitura para abrir esta HQ.', 402, 'sem_passe');
 }
 
 const actions: Record<string, (c: Caller, body: Record<string, unknown>, ip: string | null) => Promise<unknown>> = { put, confirm, cancel, get, delete: del };

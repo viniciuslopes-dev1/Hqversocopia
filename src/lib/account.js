@@ -113,6 +113,7 @@ export const EXPORT_TABLES = [
   { table: 'comic_progress', name: 'progresso_de_leitura' },
   { table: 'comic_bubbles', name: 'baloes_ajustados_a_mao', only: { edited: true } },
   { table: 'uploads', name: 'arquivos_enviados' },
+  { table: 'pass_purchases', name: 'pagamentos', optional: true },
   { table: 'legal_acceptances', name: 'aceites', optional: true },
   { table: 'access_logs', name: 'registros_de_acesso', optional: true },
   { table: 'data_requests', name: 'pedidos_sobre_dados', optional: true },

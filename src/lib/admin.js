@@ -19,6 +19,8 @@ async function call(name, params) {
 export const isAdmin = async () => (await call('is_admin')) === true;
 export const summary = () => call('admin_summary', { p_app: APP });
 export const clients = (search, filter, offset = 0) => call('admin_clients', { p_app: APP, p_search: search, p_filter: filter, p_offset: offset });
+export const passSummary = () => call('admin_pass_summary');
+export const passes = (id) => call('admin_passes', { p_user: id });
 export const client = (id) => call('admin_client', { p_user: id });
 export const requests = (answered, offset = 0) => call('admin_requests', { p_answered: answered, p_offset: offset });
 export const log = (before = null, target = null) => call('admin_log_page', { p_before: before, p_target: target });
@@ -96,10 +98,13 @@ export const deleteComics = (list) => inBatches(list, async (part) => {
 export const LICENSES = { sem_licenca: 'Sem licença', contrato: 'Com contrato', dominio_publico: 'Domínio público', propria: 'Obra própria' };
 
 // ---------- textos ----------
+const PASS = { pending: 'Esperando pagamento', paid: 'Pago', canceled: 'Não concluído', refunded: 'Devolvido' };
+export const passLabel = (p) => (p.status === 'paid' && p.refund_requested_at ? 'Devolução pedida' : PASS[p.status] || p.status) + (p.environment === 'test' ? ' (teste)' : '');
+// mensalidade antiga: só aparece se alguém tiver uma
 const SUB = { pending: 'Aguardando pagamento', active: 'Em dia', past_due: 'Atrasada', canceled: 'Cancelada', refunded: 'Reembolsada', expired: 'Não concluída' };
 export function subLabel(row) {
   if (row.exempt) return 'Liberada sem pagar';
-  if (!row.sub) return 'Sem assinatura';
+  if (!row.sub) return null;
   if (row.sub.refund_requested_at && row.sub.status !== 'refunded') return 'Reembolso pedido';
   return (SUB[row.sub.status] || row.sub.status) + (row.sub.environment === 'test' ? ' (teste)' : '');
 }

@@ -8,8 +8,8 @@ import { RodapeLegal } from './legal/SecaoLegal.jsx';
 // Telas de quem ainda não entrou: entrar, criar conta, confirmar o e-mail e recuperar a senha.
 // Tudo funciona por código digitado no app: no iPhone, o link do e-mail abre o Safari,
 // que não divide a sessão com o app instalado.
-export default function Auth({ notice }) {
-  const [mode, setMode] = useState('login'); // login | signup | confirm | forgot | recover
+export default function Auth({ notice, start = 'login', onBack }) {
+  const [mode, setMode] = useState(start); // login | signup | confirm | forgot | recover
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
@@ -85,6 +85,7 @@ export default function Auth({ notice }) {
         {mode === 'login' && <button className="btn ghost block" type="button" onClick={() => to('forgot')}>Esqueci minha senha</button>}
         {codeStep && <ResendButton key={mode} onResend={() => run(async () => { await (mode === 'confirm' ? resendSignup(mail) : requestRecovery(mail)); setMsg({ ok: true, text: 'Enviamos um código novo.' }); })} />}
         {!tabs && <button className="btn ghost block" type="button" onClick={() => to('login')}>Voltar para a entrada</button>}
+        {onBack && <button className="btn ghost block" type="button" onClick={onBack}>Voltar para as HQs</button>}
         <RodapeLegal />
       </div>
     </div>

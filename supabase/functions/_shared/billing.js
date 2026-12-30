@@ -35,10 +35,6 @@ export function validCpf(value) {
 }
 
 // ---------- situação da assinatura a partir das cobranças ----------
-// a cobrança que a pessoa deve pagar agora: a mais antiga em aberto
-const nextDue = (payments) => payments.filter((p) => p.status === 'OVERDUE' || p.status === 'PENDING')
-  .sort((a, b) => a.due_date.localeCompare(b.due_date))[0];
-
 export function deriveState(sub, payments) {
   const paid = payments.filter(isPaid);
   const overdue = payments.filter((p) => p.status === 'OVERDUE');
@@ -55,7 +51,8 @@ export function deriveState(sub, payments) {
   else if (paid.length) status = 'active';
   else status = firstPaidAt ? 'past_due' : 'pending'; // pagou e depois foi estornado ou contestado
 
-  const due = nextDue(payments);
+  const due = payments.filter((p) => p.status === 'OVERDUE' || p.status === 'PENDING')
+    .sort((a, b) => a.due_date.localeCompare(b.due_date))[0];
   return {
     status,
     first_paid_at: firstPaidAt,
@@ -292,32 +289,10 @@ export function createBilling({ asaas, repo, now = () => new Date() }) {
     return { ok: true, pendente: !!failure };
   }
 
-  // O banco da pessoa já autorizou o débito dos próximos meses? null = não deu para saber.
-  async function autoPix(sub) {
-    if (sub.method !== 'PIX' || !sub.provider_subscription_id || !isOpen(sub) || !sub.first_paid_at) return false;
-    try { return (await asaas.listPixAuthorizations(sub.provider_subscription_id)).some((a) => a.status === 'ACTIVE'); } catch { return null; }
-  }
-
   async function refresh(user) {
-    let sub = (await repo.subscriptions(user.id, env)).find((s) => isOpen(s) || s.status === 'canceled');
-    if (!sub) return { ok: true, pix_automatico: false };
-    if (!(sub.synced_at && now() - new Date(sub.synced_at) < 5000)) sub = await sync(sub);
-    return { ok: true, pix_automatico: await autoPix(sub) };
-  }
-
-  // QR Code e copia e cola da cobrança em aberto, para pagar sem sair do app. O código vem pronto do Asaas
-  // e vai para a tela sem mudança: é ele que carrega a oferta do Pix Automático.
-  async function pix(user) {
-    let sub = (await repo.subscriptions(user.id, env)).find(isOpen);
-    if (!sub) throw new BillingError(404, 'Você não tem assinatura em aberto.');
-    if (sub.method !== 'PIX') throw new BillingError(409, 'Sua assinatura é no cartão.');
-    if (sub.refund_requested_at) throw new BillingError(409, 'Seu reembolso está em andamento.');
-    sub = await sync(sub); // não mostra o código de uma cobrança que acabou de ser paga
-    const due = isOpen(sub) ? nextDue(await repo.payments(sub.id)) : null;
-    if (!due) return { pago: true };
-    const q = await asaas.pixQrCode(due.provider_payment_id);
-    if (!q.payload) throw new Error('O Asaas não devolveu o código Pix');
-    return { pago: false, codigo: q.payload, imagem: q.encodedImage || null, valor_centavos: due.amount_cents, vence: due.due_date };
+    const sub = (await repo.subscriptions(user.id, env)).find((s) => isOpen(s) || s.status === 'canceled');
+    if (sub && !(sub.synced_at && now() - new Date(sub.synced_at) < 5000)) await sync(sub);
+    return { ok: true };
   }
 
   async function closeAccount(user) {
@@ -377,5 +352,5 @@ export function createBilling({ asaas, repo, now = () => new Date() }) {
     }
   }
 
-  return { subscribe, cancel, refund, refresh, pix, closeAccount, handleEvent };
+  return { subscribe, cancel, refund, refresh, closeAccount, handleEvent };
 }

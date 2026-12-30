@@ -9,6 +9,7 @@ import Cover from './Cover.jsx';
 import Sheet from './Sheet.jsx';
 import ComicCard, { pagePct } from './ComicCard.jsx';
 import { Shelf } from './Shelf.jsx';
+import { mustPay } from '../lib/pass.js';
 import { go } from '../App.jsx';
 import { IconClose, IconStar, IconTrash, IconCheck, IconDownload, IconRefresh, IconEdit, IconBack } from './icons.jsx';
 
@@ -56,6 +57,7 @@ function Details({ comic, all = [], covers = {}, cardProps, away, close, onChang
     const el = body.current.querySelector('.current');
     if (el) el.parentElement.scrollLeft = el.offsetLeft - 60;
   }, []);
+  const mark = (p) => { if (!mustPay(comic.id)) patch(p); }; // favorita, lida, recomeçar
   const patch = (p) => run('save', async () => onChanged(await updateComic(comic.id, p, comic)));
 
   return (
@@ -69,8 +71,8 @@ function Details({ comic, all = [], covers = {}, cardProps, away, close, onChang
           {started && <div className="comic-stop"><div className="bar"><i style={{ width: pagePct(comic) + '%' }} /></div>Parou na página {comic.current_page + 1}</div>}
           <div className="art-actions">
             <button className="btn primary" disabled={away} onClick={() => go('/read/' + comic.id)}>{started ? 'Continuar' : comic.finished ? 'Ler de novo' : 'Ler agora'}</button>
-            <button className={'icon-btn boxed' + (comic.favorite ? ' active' : '')} aria-pressed={!!comic.favorite} aria-label="Favorita" onClick={() => patch({ favorite: !comic.favorite })}><IconStar filled={comic.favorite} /></button>
-            <button className={'icon-btn boxed' + (comic.finished ? ' active' : '')} aria-pressed={!!comic.finished} aria-label="Marcar como lida" onClick={() => patch(comic.finished ? { finished: false } : { finished: true, current_page: Math.max(0, (comic.page_count || 1) - 1) })}><IconCheck /></button>
+            <button className={'icon-btn boxed' + (comic.favorite ? ' active' : '')} aria-pressed={!!comic.favorite} aria-label="Favorita" onClick={() => mark({ favorite: !comic.favorite })}><IconStar filled={comic.favorite} /></button>
+            <button className={'icon-btn boxed' + (comic.finished ? ' active' : '')} aria-pressed={!!comic.finished} aria-label="Marcar como lida" onClick={() => mark(comic.finished ? { finished: false } : { finished: true, current_page: Math.max(0, (comic.page_count || 1) - 1) })}><IconCheck /></button>
             <DownloadButton comic={comic} />
           </div>
           {away && <p className="muted small">Esta HQ não foi baixada. Conecte-se à internet para ler.</p>}
@@ -107,7 +109,7 @@ function Details({ comic, all = [], covers = {}, cardProps, away, close, onChang
             <button className="more-toggle" aria-expanded={more} onClick={() => setMore(!more)}>{more ? 'Menos opções' : 'Mais opções'}<IconBack size={18} /></button>
             {more && <div className="act-list" ref={(el) => el?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })}>
               {groups.length > 0 && <div className="dl-list">{groups.map((g) => <DownloadRow key={g.kind} label={`a ${g.kind} inteira`} name={g.name} items={g.items} />)}</div>}
-              {(comic.finished || comic.current_page > 0 || comic.last_read_at) && <button className="act" onClick={() => patch({ current_page: 0, finished: false, last_read_at: null })}><IconRefresh />Recomeçar do início</button>}
+              {(comic.finished || comic.current_page > 0 || comic.last_read_at) && <button className="act" onClick={() => mark({ current_page: 0, finished: false, last_read_at: null })}><IconRefresh />Recomeçar do início</button>}
               {owner && <button className="act" onClick={() => setEdit(true)}><IconEdit />Editar dados</button>}
               {owner && (original
                 ? <button className="act" onClick={() => run('save-file', () => saveFile(original, `${comic.title}.${comic.file_path.split('.').pop()}`))}><IconDownload />Salvar arquivo</button>

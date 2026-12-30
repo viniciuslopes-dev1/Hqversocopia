@@ -49,8 +49,12 @@ export function createAsaas({ key, fetch = globalThis.fetch }) {
     getSubscription: (sid) => call('GET', `/subscriptions/${id(sid)}`),
     findSubscriptions: async (ref) => (await call('GET', `/subscriptions?externalReference=${id(ref)}`)).data || [],
     listPayments: async (sid) => (await call('GET', `/subscriptions/${id(sid)}/payments?limit=100`)).data || [],
-    getPayment: (pid) => call('GET', `/payments/${id(pid)}`),
+    createPayment: (p) => call('POST', '/payments', p),
+    deletePayment: (pid) => remove(`/payments/${id(pid)}`),
     pixQrCode: (pid) => call('GET', `/payments/${id(pid)}/pixQrCode`),
+    // faz o papel de quem paga; a API de produção nem tem este endereço
+    confirmSandbox: (pid) => call('POST', `/sandbox/payment/${id(pid)}/confirm`),
+    getPayment: (pid) => call('GET', `/payments/${id(pid)}`),
     refundPayment: (pid) => call('POST', `/payments/${id(pid)}/refund`, { description: 'Arrependimento em até 7 dias' }),
     deleteSubscription: (sid) => remove(`/subscriptions/${id(sid)}`),
     listPixAuthorizations: async (sid) => (await call('GET', `/pix/automatic/authorizations?subscriptionId=${id(sid)}`)).data || [],

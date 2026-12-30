@@ -4,7 +4,7 @@ Esta política explica quais dados pessoais o HQverso usa, para quê, com quem c
 
 ## Em resumo
 
-- Usamos seus dados para o app funcionar, cobrar a mensalidade e cumprir a lei. Não vendemos dados e não mostramos anúncios.
+- Usamos seus dados para o app funcionar, receber o pagamento e cumprir a lei. Não vendemos dados e não mostramos anúncios.
 - Os arquivos que você envia são seus e ficam em área privada da sua conta. Não olhamos o conteúdo por rotina.
 - A detecção de balões e quadros roda no seu aparelho. As páginas não são enviadas para nenhum serviço de inteligência artificial.
 - Você pode ver, corrigir, baixar e pedir a exclusão dos seus dados. Alguns registros são guardados pelos prazos da seção 6.
@@ -23,14 +23,14 @@ Responsável por atender pedidos sobre dados pessoais: {{encarregado}}. Contato:
 | Arquivos de HQs, capas, títulos, séries, números, anos e organização da estante | Guardar e mostrar a sua estante | Contrato (inciso V) |
 | Página atual, HQs lidas, favoritas, data da última leitura e balões marcados | Continuar a leitura de onde parou, em qualquer aparelho | Contrato (inciso V) |
 | Nome e CPF, pedidos para emitir a cobrança e enviados à empresa de pagamento, sem cópia no nosso banco | Emitir a cobrança | Contrato (inciso V) e obrigação legal (inciso II) |
-| Dados da assinatura: situação, datas, valor, forma e identificadores do pagamento | Cobrar, liberar o acesso, cancelar e devolver valores | Contrato (inciso V) e obrigação legal (inciso II) |
+| Dados do pagamento: situação, datas, valor, forma e identificadores do pagamento | Cobrar, liberar o acesso e devolver valores | Contrato (inciso V) e obrigação legal (inciso II) |
 | Data, hora e endereço IP de acesso | Guardar os registros que o Marco Civil, art. 15, exige de empresas | Obrigação legal (inciso II) |
 | Eventos de segurança, como envios, exclusões e bloqueios, com IP e data | Impedir invasão, fraude e abuso | Legítimo interesse (inciso IX) |
 | Aceite dos termos: versão, data, origem, declaração de maioridade e e-mail da conta | Provar o que foi combinado | Exercício de direitos (inciso VI) |
 | Mensagens e pedidos que você envia | Responder e comprovar o atendimento | Obrigação legal (inciso II) e exercício de direitos (inciso VI) |
 | E-mail da lista de espera, se você se inscreveu no site | Avisar quando o acesso abrir | Consentimento (inciso I) |
 
-**E-mail e senha são indispensáveis para ter conta; nome e CPF, para assinar. Sem eles não conseguimos prestar o serviço.** A lista de espera é opcional.
+**E-mail e senha são indispensáveis para ter conta; nome e CPF, para pagar. Sem eles não conseguimos prestar o serviço.** A lista de espera é opcional.
 
 Os dados do cartão são digitados no ambiente da empresa de pagamento. Nós não recebemos nem guardamos o número do cartão.
 
@@ -49,7 +49,7 @@ Usamos as empresas abaixo para o serviço funcionar. Em geral elas tratam dados 
 | Supabase | Banco de dados, login, capas e parte dos arquivos | Banco em São Paulo, Brasil. Suporte e operação em Singapura e nos Estados Unidos; registros técnicos na União Europeia |
 | Cloudflare | Armazenamento dos arquivos de HQs e proteção da rede | Estados Unidos e outros países. Região dos arquivos: {{regiaoArquivos}} |
 | {{hospedagem}} | Hospedagem das páginas do app e do site. Recebe o IP de quem acessa | A definir com a empresa de hospedagem |
-| {{pagamento}} | Pagamento da mensalidade | A definir com a empresa de pagamento |
+| {{pagamento}} | Pagamento do app | A definir com a empresa de pagamento |
 | {{emails}} | Envio de confirmação de conta, avisos e recuperação de senha | A definir com o serviço de e-mail |
 
 Também podemos entregar dados a autoridades quando a lei ou uma ordem judicial exigir. Se o HQverso for vendido ou mudar de dono, os dados podem passar ao novo responsável, sob esta mesma política e com aviso prévio.
@@ -70,7 +70,7 @@ Você pode pedir a íntegra das cláusulas usadas em {{email}}. Respondemos em a
 
 | Dados | Prazo |
 |---|---|
-| Conta, arquivos, capas, progresso e balões | Enquanto a conta existir, mesmo sem assinatura ativa. Apagados em até 30 dias depois que você exclui a conta |
+| Conta, arquivos, capas, progresso e balões | Enquanto a conta existir, mesmo sem pagamento ativo. Apagados em até 30 dias depois que você exclui a conta |
 | Registros de acesso (data, hora e IP) | 6 meses, mesmo se a conta for excluída antes |
 | Eventos de segurança | 6 meses |
 | Registro da exclusão da conta: código interno e datas, sem e-mail | 5 anos |

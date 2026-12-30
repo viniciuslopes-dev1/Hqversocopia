@@ -6,9 +6,9 @@ import { byDay } from '../lib/history.js';
 import { useOnline } from '../lib/online.js';
 import { naturalCompare } from '../lib/natural.js';
 import { byReadingOrder, comicPlace } from '../lib/order.js';
+import { mustPay } from '../lib/pass.js';
 import { go } from '../App.jsx';
 import ComicCard from './ComicCard.jsx';
-import BillingBanner from './BillingBanner.jsx';
 import UploadSheet from './UploadSheet.jsx';
 import ComicSheet from './ComicSheet.jsx';
 import Cover from './Cover.jsx';
@@ -34,7 +34,7 @@ const EMPTY = {
 const SORTS = { recent: 'Recentes', title: 'Título', series: 'Série e número', last: 'Lidas por último' };
 const enc = encodeURIComponent;
 
-export default function Library({ route }) {
+export default function Library({ route, guest }) {
   const [comics, setComics] = useState(null);
   const [covers, setCovers] = useState({});
   const offline = useSaved();
@@ -48,6 +48,7 @@ export default function Library({ route }) {
   const [showUpload, setShowUpload] = useState(false);
   const [canAdd, setCanAdd] = useState(false);
   useEffect(() => { canUpload().then(setCanAdd); }, [online]);
+  const add = () => { if (!mustPay()) setShowUpload(true); };
   const [sheet, setSheet] = useState(null);
   const [showRead, setShowRead] = useState(false); // fase e série começam na próxima, com as lidas recolhidas
   const [folder, setFolder] = useState(null); // pasta segurada: {name, label, items, open}
@@ -174,8 +175,9 @@ export default function Library({ route }) {
       {inside && <span className="topbar-title" aria-hidden="true">{heading}</span>}
       <TabBar active={view === 'series' ? 'busca' : inside ? 'home' : view} />
       <div className="spacer" />
-      {!inside && canAdd && <button className="icon-btn solid" onClick={() => setShowUpload(true)} aria-label="Adicionar HQs"><IconPlus /></button>}
-      {!inside && <button className="icon-btn" onClick={() => go('/settings')} aria-label="Configurações"><IconGear /></button>}
+      {!inside && canAdd && <button className="icon-btn solid" onClick={add} aria-label="Adicionar HQs"><IconPlus /></button>}
+      {!inside && (guest ? <button className="btn small" onClick={() => go('/entrar')}>Entrar</button>
+        : <button className="icon-btn" onClick={() => go('/settings')} aria-label="Configurações"><IconGear /></button>)}
     </header>
   );
   const grid = (items, extra) => <div className="grid">{items.map((c, i) => <ComicCard key={c.id} {...cardProps(c, extra?.(i))} />)}</div>;
@@ -204,7 +206,7 @@ export default function Library({ route }) {
         <IconBook size={56} />
         <h2>Sua estante está vazia</h2>
         <p className="muted">{canAdd ? 'Adicione HQs em CBZ, CBR, CB7, CBT ou PDF. A capa e as páginas são lidas automaticamente.' : 'As HQs aparecem aqui quando o administrador as adicionar.'}</p>
-        {canAdd && <button className="btn primary" onClick={() => setShowUpload(true)}><IconPlus size={18} /> Adicionar HQs</button>}
+        {canAdd && <button className="btn primary" onClick={add}><IconPlus size={18} /> Adicionar HQs</button>}
       </div>
     );
   } else if (inside) {
@@ -298,7 +300,6 @@ export default function Library({ route }) {
   return (
     <main className={'library view-' + view}>
       {header}
-      <BillingBanner />
       {error && <div className="banner err">Não consegui atualizar a estante: {error}</div>}
       {away && all.length > 0 && <div className="banner info">Você está sem internet. {offline.size ? 'As HQs baixadas abrem normalmente.' : 'Nenhuma HQ foi baixada neste aparelho.'}</div>}
       {body}

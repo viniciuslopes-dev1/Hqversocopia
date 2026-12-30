@@ -61,10 +61,10 @@ Ao abrir o site no navegador, uma telinha mostra os passos para Safari e Chrome 
 
 - **Cadastro:** fechado até `app_config.signup_open` virar `true`. Enquanto isso, só entram os e-mails de `signup_allowlist`. Quem decide é o gatilho em `auth.users`, não o app.
 - **Isolamento:** cada cliente só lê e grava as próprias linhas e arquivos. `library_members` dá leitura da estante de outra conta e só o servidor escreve nela.
-- **Catálogo:** HQs com `comics.in_catalog` são lidas por todas as contas e só mudam pelas mãos de quem está em `admins` (só o servidor escreve nela). `comics.license` registra o direito de distribuir cada uma e não bloqueia nada: antes de abrir o cadastro ao público, `catalog_unlicensed()` tem de ser zero.
+- **Catálogo:** HQs com `comics.in_catalog` são lidas por todas as contas e só mudam pelas mãos de quem está em `admins` (só o servidor escreve nela). `comics.license` registra o direito de distribuir cada uma: as marcadas `sem_licenca` só aparecem para administradores.
 - **Conta de teste sem e-mail:** Configurações → Abrir administração → Criar conta de teste.
 - **Espaço:** `accounts.quota_bytes` (20 GB por padrão em `app_config`; nulo = sem limite). A função `r2` reserva o espaço antes de assinar o envio e confere o tamanho no R2 depois.
-- **Apagar a conta:** a função `conta` cancela a assinatura, apaga R2, capas, linhas e login. Uma exclusão interrompida é terminada sozinha nos envios seguintes de qualquer cliente.
+- **Apagar a conta:** a função `conta` cancela o Pix em aberto, apaga R2, capas, linhas e login. Uma exclusão interrompida é terminada sozinha nos envios seguintes de qualquer cliente.
 - **Dados do cliente em tabela nova:** inclua a tabela em `EXPORT_TABLES` (`src/lib/account.js`).
 
 Para abrir ao público, no painel do Supabase:
@@ -76,17 +76,17 @@ Para abrir ao público, no painel do Supabase:
 
 Testes contra um Supabase local (precisa de Docker): `tests/integration/up.sh && npm run test:integration`.
 
-## Assinatura e textos legais (só no app à venda)
+## Pagamento e textos legais (só no app à venda)
 
-- **Assinatura:** Configurações → Minha conta → Assinatura. Como ligar e testar está em [`docs/mensalidade.md`](docs/mensalidade.md). As funções `assinatura` e `asaas-webhook` ficam em `supabase/functions`.
+- **Pagamento único:** quem não pagou, com ou sem conta, vê a estante e as capas, e a janela de pagamento aparece em cada ação e de minuto em minuto. Como ligar e testar está em [`docs/pagamento.md`](docs/pagamento.md).
 - **Termos, privacidade, cookies e direitos autorais:** os textos ficam em `src/legal/*.md` e os dados do fornecedor em `src/legal/empresa.js`. Enquanto `EM_VIGOR` for `false`, as páginas aparecem como rascunho e o app não pede aceite.
-- **Os textos descrevem só o leitor**, sem HQs incluídas. Catálogo exige licença assinada e textos novos.
+- **O catálogo vendido só tem HQ com direito de distribuição.** O banco e a função `r2` escondem dos clientes as `sem_licenca`.
 
 ## Administração
 
 Em Configurações → Abrir administração, só para quem está em `admins`. Quem barra é o banco: toda função `admin_*` passa por `admin_guard()`.
 
-- **O que faz:** lista clientes, espaço e assinatura; bloqueia conta; muda o limite; dá e tira acesso de administrador; responde pedidos sobre dados; cuida do catálogo; cria contas de teste.
+- **O que faz:** lista clientes, espaço e pagamentos; bloqueia conta; muda o limite; dá e tira acesso de administrador; responde pedidos sobre dados; cuida do catálogo; cria contas de teste.
 - **O que não faz:** mostrar as HQs que o cliente enviou para a própria estante.
 - **Na cópia pessoal** as telas são outras (`src/components/admin/CopyAdmin.jsx`): painel com o que falta arrumar; acervo, para editar várias HQs, mudar a ordem de uma fase, apagar e baixar uma planilha; usuários, para criar e apagar conta, dar senha nova, desconectar os aparelhos, bloquear, cancelar convite e ver quantas HQs cada pessoa leu, sem os títulos; e registro. No app à venda, as contas da cópia não aparecem.
 - **Esses controles de conta na cópia**, menos bloquear, dependem da função `admin` e da migração `20261229050000_admin_copia_pessoas.sql`, publicadas nessa ordem. Sem a migração, eles aparecem desligados. Conta de administrador não muda por aí.
@@ -94,7 +94,7 @@ Em Configurações → Abrir administração, só para quem está em `admins`. Q
 - **Registro:** `admin_log` guarda quem fez o quê por 5 anos, sem e-mails. Ninguém altera pelo app nem pela chave do servidor.
 - **Eventos de segurança:** `security_events` guarda por 6 meses exclusões e convites, e `access_logs`, quem abriu HQs e de qual IP. Só se leem pelo painel do Supabase.
 - **Limite de pedidos:** `rate_limit_hit` conta por conta e por ação. Excluir e criar conta param se a contagem falhar; ler continua.
-- **Conta bloqueada:** não lê, não baixa nem envia. As HQs já baixadas saem do aparelho assim que o app fala com o servidor. Aparelho que fica sem internet não sabe do bloqueio e continua lendo o que baixou até se conectar. Ainda baixa os próprios dados, faz pedidos, cancela a assinatura e apaga a conta. Um link de download já entregue vale até uma hora. A cobrança não para sozinha.
+- **Conta bloqueada:** não lê, não baixa nem envia. As HQs já baixadas saem do aparelho assim que o app fala com o servidor. Aparelho que fica sem internet não sabe do bloqueio e continua lendo o que baixou até se conectar. Ainda baixa os próprios dados, faz pedidos, pede a devolução do pagamento e apaga a conta. Um link de download já entregue vale até uma hora.
 - **Primeiro administrador num banco vazio:** a migração do catálogo só promove quem já tem HQs, então um banco novo começa sem nenhum. No SQL Editor do Supabase, libere o seu e-mail, crie a conta (pelo app ou em Authentication → Users) e promova. Os outros administradores saem da própria tela.
 
   ```sql

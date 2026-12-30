@@ -5,14 +5,15 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 import { createAsaas } from '../_shared/asaas.js';
 import { BillingError, createBilling } from '../_shared/billing.js';
 import { createRepo } from '../_shared/repo.js';
+import { createPass } from '../_shared/passe.js';
+import { createPassRepo } from '../_shared/passeRepo.js';
 
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
   auth: { persistSession: false, autoRefreshToken: false },
 });
-const billing = createBilling({
-  asaas: createAsaas({ key: Deno.env.get('ASAAS_API_KEY') }),
-  repo: createRepo(db),
-});
+const asaas = createAsaas({ key: Deno.env.get('ASAAS_API_KEY') });
+const billing = createBilling({ asaas, repo: createRepo(db) });
+const pass = createPass({ asaas, repo: createPassRepo(db) });
 
 const digest = async (s: string) => new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)));
 async function authentic(req: Request) {
@@ -25,7 +26,10 @@ Deno.serve(async (req) => {
   if (req.method !== 'POST') return new Response('Use POST', { status: 405 });
   if (!(await authentic(req))) return new Response('Não autorizado', { status: 401 });
   try {
-    return Response.json(await billing.handleEvent(await req.json().catch(() => null)));
+    const event = await req.json().catch(() => null);
+    // cobrança sem assinatura é o pagamento único. Pode repetir: a situação vem sempre da API do Asaas.
+    if (typeof event?.payment?.id === 'string' && !event.payment.subscription) return Response.json(await pass.notice(event.payment.id));
+    return Response.json(await billing.handleEvent(event));
   } catch (e) {
     if (e instanceof BillingError) return new Response(e.message, { status: e.status });
     console.error(e);

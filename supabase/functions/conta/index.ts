@@ -2,6 +2,9 @@
 // linhas do banco e o login. Não dá para desfazer.
 import { serve, caller, ipOf, rateLimit, logEvent, Refused, type Caller } from '../_shared/http.ts';
 import * as r2 from '../_shared/r2.ts';
+import { createAsaas } from '../_shared/asaas.js';
+import { createPass } from '../_shared/passe.js';
+import { createPassRepo } from '../_shared/passeRepo.js';
 import { finishDeletion } from '../_shared/cleanup.ts';
 
 const RECENT = 10 * 60; // segundos desde que a senha foi digitada
@@ -35,6 +38,11 @@ serve('conta', async (body, req) => {
   if (await keepsCatalog(c)) throw new Refused('Esta conta administra o catálogo e não pode ser apagada pelo app.', 409, 'conta_do_catalogo');
   if (await sharesShelf(c)) throw new Refused('Outra pessoa lê a sua estante. Encerre o compartilhamento antes de apagar a conta.', 409, 'estante_compartilhada');
   await cancelSubscription(c);
+  // um Pix gerado e não pago deixa de valer: depois daqui não haveria conta para liberar
+  await createPass({ asaas: createAsaas({ key: Deno.env.get('ASAAS_API_KEY') }), repo: createPassRepo(c.sb) }).closeAccount(c).catch((e) => {
+    console.error('passe', e);
+    throw new Refused('Não conseguimos cancelar seu pagamento em aberto agora, então a conta não foi apagada. Tente de novo em instantes.', 502, 'pagamento');
+  });
   const { data, error } = await c.sb.rpc('start_account_deletion', { p_user: c.id });
   if (error) throw error;
   if (data !== 'ok') throw new Refused('Não foi possível apagar esta conta.', 409, data);
