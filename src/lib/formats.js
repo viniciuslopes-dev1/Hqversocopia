@@ -3,6 +3,8 @@ import './promiseCompat.js';
 import { unzipSync } from 'fflate';
 import { naturalCompare } from './natural.js';
 import { pdfRenderWidth, pageContent } from './pdfScale.js';
+import openjpegUrl from 'pdfjs-dist/wasm/openjpeg.wasm?url';
+import jbig2Url from 'pdfjs-dist/wasm/jbig2.wasm?url';
 
 const IMAGE_RE = /\.(jpe?g|png|gif|webp|avif|bmp|jxl)$/i;
 const MIME = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp', avif: 'image/avif', bmp: 'image/bmp', jxl: 'image/jxl' };
@@ -105,6 +107,18 @@ async function openLibarchive(blob) {
 }
 
 // ---------------- PDF (pdf.js) ----------------
+// Decodificadores de imagem que o pdf.js não traz embutidos. Sem eles, páginas em
+// JPEG 2000 (openjpeg) e em preto e branco JBIG2 ou fax (jbig2) saem em branco.
+const PDF_WASM = { 'openjpeg.wasm': openjpegUrl, 'jbig2.wasm': jbig2Url };
+class PdfData {
+  async fetch({ filename }) {
+    if (!PDF_WASM[filename]) throw new Error('Arquivo do pdf.js não incluído: ' + filename);
+    const res = await fetch(PDF_WASM[filename]);
+    if (!res.ok) throw new Error(`Falha ao baixar ${filename}: ${res.status}`);
+    return new Uint8Array(await res.arrayBuffer());
+  }
+}
+
 let pdfjs = null;
 async function loadPdf() {
   if (!pdfjs) {
@@ -117,7 +131,7 @@ async function loadPdf() {
 
 async function openPdf(blob) {
   const lib = await loadPdf();
-  const task = lib.getDocument({ data: new Uint8Array(await blob.arrayBuffer()) });
+  const task = lib.getDocument({ data: new Uint8Array(await blob.arrayBuffer()), BinaryDataFactory: PdfData });
   const doc = await task.promise;
   const screenW = Math.min(2200, Math.round(Math.max(window.screen.width, window.screen.height) * Math.min(window.devicePixelRatio || 1, 2)));
   let chain = Promise.resolve(); // pdf.js renderiza melhor uma página por vez
