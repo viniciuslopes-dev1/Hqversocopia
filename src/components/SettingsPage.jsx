@@ -9,6 +9,7 @@ import { IS_COPY } from '../lib/appId.js';
 import { isInstalled } from '../lib/install.js';
 import { go } from '../App.jsx';
 import { ReaderSettingsBody } from './ReaderSettings.jsx';
+import SecaoLegal from './legal/SecaoLegal.jsx';
 import InstallSheet from './InstallSheet.jsx';
 import { IconBack } from './icons.jsx';
 
@@ -59,6 +60,7 @@ export default function SettingsPage({ session }) {
           <p className="muted small">E-mail, senha, espaço, seus dados e sair.</p>
           {!getConfig()?.fromEnv && <button className="btn ghost block" onClick={() => { clearConfig(); location.reload(); }}>Trocar projeto Supabase</button>}
         </section>
+        <SecaoLegal />
         <p className="muted small center">HQverso · CBZ, CBR, CB7, CBT e PDF</p>
       </div>
       {guide && <InstallSheet onClose={() => setGuide(false)} />}

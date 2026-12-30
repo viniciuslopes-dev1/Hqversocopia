@@ -14,6 +14,11 @@ import Reader from './components/Reader.jsx';
 import SettingsPage from './components/SettingsPage.jsx';
 import Blocked from './components/Blocked.jsx';
 import { InstallWelcome } from './components/InstallSheet.jsx';
+import LegalPage, { isLegalRoute } from './components/legal/LegalPage.jsx';
+import SeusDados from './components/legal/SeusDados.jsx';
+import { PortaoDoAceite } from './components/legal/Aceite.jsx';
+import { IS_COPY } from './lib/appId.js';
+import { registrarAcesso } from './lib/legal.js';
 
 // fora do pacote principal: quase ninguém abre
 const AdminPage = lazy(() => import('./components/admin/AdminPage.jsx'));
@@ -82,8 +87,21 @@ export default function App() {
   // bloqueada: as HQs baixadas saem deste aparelho. O progresso de leitura fica.
   useEffect(() => { if (block) removeEverything().catch(() => {}); }, [block]);
 
+  // registro de acesso do app à venda: ao abrir, ao voltar para o app e ao reconectar
+  useEffect(() => {
+    if (!uid || IS_COPY) return;
+    const on = () => { if (document.visibilityState === 'visible') registrarAcesso(); };
+    on();
+    document.addEventListener('visibilitychange', on);
+    addEventListener('online', on);
+    return () => { document.removeEventListener('visibilitychange', on); removeEventListener('online', on); };
+  }, [uid]);
+
+  // textos legais abrem com ou sem conta; a cópia pessoal não tem
+  if (!IS_COPY && isLegalRoute(route)) return <LegalPage route={route} />;
   if (!configured) return <SetupPage onDone={() => setConfigured(true)} />;
   if (session === undefined) return <div className="splash"><div className="spinner" /></div>;
+  if (!IS_COPY && route === '/seus-dados') return <SeusDados key={uid ?? 'visitante'} session={session} />;
   if (!session) return <><Auth notice={linkError} />{!linkError && <InstallWelcome />}</>;
   if (recovering) return <NewPassword email={session.user.email} onDone={() => setRecovering(false)} />;
 
@@ -91,10 +109,11 @@ export default function App() {
 
   if (route === '/conta') return <AccountPage session={session} />;
   if (route.startsWith('/settings')) return <SettingsPage session={session} />;
+  // conta, assinatura e exclusão ficam acima do aceite e do bloqueio: ninguém fica preso sem poder cancelar
   if (block) return <Blocked reason={block.reason} onRetry={() => blockStatus(uid).then(setBlock).catch(() => {})} />;
   if (/^\/admin(\/|$)/.test(route)) return <Suspense fallback={<div className="splash"><div className="spinner" /></div>}><AdminPage session={session} route={route} /></Suspense>;
   const readMatch = route.match(/^\/read\/([\w-]+)/);
-  if (readMatch) return <Reader key={readMatch[1]} comicId={readMatch[1]} />;
+  if (readMatch) return <PortaoDoAceite key={uid} userId={uid}><Reader key={readMatch[1]} comicId={readMatch[1]} /></PortaoDoAceite>;
   shelf = route;
-  return <><Library session={session} route={route} />{route === '/' && <InstallWelcome />}</>;
+  return <PortaoDoAceite key={uid} userId={uid}><Library session={session} route={route} />{route === '/' && <InstallWelcome />}</PortaoDoAceite>;
 }

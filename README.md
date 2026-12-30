@@ -49,7 +49,7 @@ A URL e a chave publicável do projeto Supabase já estão em `src/lib/supabase.
 O app é estático (`npm run build` gera `dist/`):
 
 - **GitHub Pages:** o workflow `.github/workflows/pages.yml` testa, compila e publica este repositório em https://viniciuslopes-dev1.github.io/Hqversocopia/ a cada push na `main`.
-- **Vercel:** https://hqverso.vercel.app ainda é montado a partir do repositório `gibiteca` (29/12/2026). Para usar este, troque o repositório em Settings → Git do projeto na Vercel.
+- **Vercel:** https://hqverso.vercel.app é montado a partir da `main` deste repositório, com `VITE_APP=copia` em Settings → Environment Variables. Um push na `main` publica nos dois lugares.
 
 No Supabase, em Authentication → URL Configuration, coloque a URL publicada em **Site URL** para o link de confirmação de e-mail voltar para o app.
 
@@ -75,6 +75,12 @@ Para abrir ao público, no painel do Supabase:
 4. Authentication → Providers → Email: "Confirm email" e "Secure email change" ligados, senha mínima de 10.
 
 Testes contra um Supabase local (precisa de Docker): `tests/integration/up.sh && npm run test:integration`.
+
+## Assinatura e textos legais (só no app à venda)
+
+- **Assinatura:** Configurações → Minha conta → Assinatura. Como ligar e testar está em [`docs/mensalidade.md`](docs/mensalidade.md). As funções `assinatura` e `asaas-webhook` ficam em `supabase/functions`.
+- **Termos, privacidade, cookies e direitos autorais:** os textos ficam em `src/legal/*.md` e os dados do fornecedor em `src/legal/empresa.js`. Enquanto `EM_VIGOR` for `false`, as páginas aparecem como rascunho e o app não pede aceite.
+- **Os textos descrevem só o leitor**, sem HQs incluídas. Catálogo exige licença assinada e textos novos.
 
 ## Administração
 
