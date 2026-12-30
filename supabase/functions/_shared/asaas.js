@@ -50,6 +50,7 @@ export function createAsaas({ key, fetch = globalThis.fetch }) {
     findSubscriptions: async (ref) => (await call('GET', `/subscriptions?externalReference=${id(ref)}`)).data || [],
     listPayments: async (sid) => (await call('GET', `/subscriptions/${id(sid)}/payments?limit=100`)).data || [],
     getPayment: (pid) => call('GET', `/payments/${id(pid)}`),
+    pixQrCode: (pid) => call('GET', `/payments/${id(pid)}/pixQrCode`),
     refundPayment: (pid) => call('POST', `/payments/${id(pid)}/refund`, { description: 'Arrependimento em até 7 dias' }),
     deleteSubscription: (sid) => remove(`/subscriptions/${id(sid)}`),
     listPixAuthorizations: async (sid) => (await call('GET', `/pix/automatic/authorizations?subscriptionId=${id(sid)}`)).data || [],

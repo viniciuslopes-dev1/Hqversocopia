@@ -9,8 +9,18 @@ A cobrança passa pelo Asaas (cartão e Pix, com Pix Automático quando a conta 
 | Ações do cliente | Edge Function `assinatura` |
 | Avisos do Asaas | Edge Function `asaas-webhook` (publicar com `verify_jwt = false`) |
 | Tela | `src/components/SubscriptionSection.jsx` |
+| QR Code e copia e cola | `src/components/PixPay.jsx` |
+| Aviso na estante | `src/components/BillingBanner.jsx` |
 
 O bloqueio de envio está em `reserve_upload` (contas de clientes), que chama `has_active_subscription(uid)`.
+
+## Pix
+
+- A pessoa paga sem sair do app: a ação `pix` da função `assinatura` devolve o código da cobrança em aberto mais antiga.
+- Sem Pix Automático, cada mês é pago à mão. O app mostra o próximo Pix 7 dias antes do vencimento (`PIX_AHEAD`), na conta e na estante. O Asaas não manda aviso nenhum (`notificationDisabled`).
+- Com Pix Automático autorizado ou cartão, nada é pedido. Se o débito falhar, a cobrança vence e o aviso de atraso aparece.
+- A conta do Asaas precisa de uma chave Pix cadastrada. Sem ela, o QR Code só vale até 23h59 do mesmo dia.
+- Publicar a função `assinatura` antes do app: a tela nova depende da ação `pix`.
 
 ## Ligar o modo de teste
 

@@ -8,6 +8,7 @@ import { naturalCompare } from '../lib/natural.js';
 import { byReadingOrder, comicPlace } from '../lib/order.js';
 import { go } from '../App.jsx';
 import ComicCard from './ComicCard.jsx';
+import BillingBanner from './BillingBanner.jsx';
 import UploadSheet from './UploadSheet.jsx';
 import ComicSheet from './ComicSheet.jsx';
 import Cover from './Cover.jsx';
@@ -297,6 +298,7 @@ export default function Library({ route }) {
   return (
     <main className={'library view-' + view}>
       {header}
+      <BillingBanner />
       {error && <div className="banner err">Não consegui atualizar a estante: {error}</div>}
       {away && all.length > 0 && <div className="banner info">Você está sem internet. {offline.size ? 'As HQs baixadas abrem normalmente.' : 'Nenhuma HQ foi baixada neste aparelho.'}</div>}
       {body}

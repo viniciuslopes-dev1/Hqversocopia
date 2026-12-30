@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import { getBilling, billingAction, billingView, canRefund, money, day, maskCpf } from '../lib/billing.js';
+import { getBilling, billingAction, billingView, canRefund, toPay, money, day, maskCpf } from '../lib/billing.js';
 import { IS_COPY } from '../lib/appId.js';
 import Sheet from './Sheet.jsx';
+import PixPay from './PixPay.jsx';
 import ResumoContratacao from './legal/ResumoContratacao.jsx';
 import { IconClose } from './icons.jsx';
 
@@ -22,16 +23,19 @@ function Subscription() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null);
   const [form, setForm] = useState(false);
+  const [paying, setPaying] = useState(false); // folha com o QR Code
+  const [auto, setAuto] = useState(null); // Pix Automático autorizado? null = ainda não se sabe
 
   const load = useCallback(() => getBilling().then(setB).catch(() => {}), []);
   useEffect(() => { load(); }, [load]);
   const status = b?.visible ? b.subscription?.status : null;
   // ao voltar da página de pagamento, confere na hora se já foi pago
   useEffect(() => {
+    const look = () => billingAction('atualizar').then((r) => { setAuto(r.pix_automatico); return load(); }).catch(() => {});
     // assinatura em dia: confere uma vez, para o caso de um aviso do Asaas ter se perdido
-    if (status === 'active') { billingAction('atualizar').then(load).catch(() => {}); return; }
+    if (status === 'active') { look(); return; }
     if (status !== 'pending' && status !== 'past_due') return;
-    const check = () => { if (!document.hidden) billingAction('atualizar').then(load).catch(() => {}); };
+    const check = () => { if (!document.hidden) look(); };
     check();
     document.addEventListener('visibilitychange', check);
     const t = setInterval(check, 15000);
@@ -63,7 +67,10 @@ function Subscription() {
     (r) => (r.pendente ? 'Pedido registrado. A devolução ainda está sendo processada.'
       : 'Assinatura cancelada. O dinheiro está voltando para você. No cartão, pode levar até 10 dias úteis para aparecer na fatura.'));
 
-  const payLink = s?.pay_url && <a className="btn primary block" href={s.pay_url} target="_blank" rel="noreferrer">{view === 'aguardando' ? 'Ir para o pagamento' : 'Pagar agora'}</a>;
+  const due = toPay(b, auto);
+  const payLink = s?.method === 'PIX' && due
+    ? <button className="btn primary block" onClick={() => setPaying(true)}>Pagar com Pix</button>
+    : s?.pay_url && <a className="btn primary block" href={s.pay_url} target="_blank" rel="noreferrer">{view === 'aguardando' ? 'Ir para o pagamento' : 'Pagar agora'}</a>;
   const subscribeBtn = b.can_subscribe && <button className="btn primary block" onClick={() => { setMsg(null); setForm(true); }}>Assinar por {money(b.price_cents)} por mês</button>;
 
   return (
@@ -74,7 +81,8 @@ function Subscription() {
       {view === 'liberada' && <p className="muted">Sua conta é liberada. Você usa o HQverso sem pagar.</p>}
       {view === 'nenhuma' && <><p className="muted">Assine para guardar suas HQs no HQverso e ler em qualquer aparelho.</p>{subscribeBtn}</>}
       {view === 'aguardando' && <><p className="muted">Falta pagar {money(s.price_cents)} por {METHOD[s.method]}. Assim que o pagamento cair, esta tela muda sozinha.</p>{payLink}</>}
-      {view === 'ativa' && <p className="muted">Ativa: {money(s.price_cents)} por mês, por {METHOD[s.method]}. Renova em {day(s.current_period_end)}.</p>}
+      {view === 'ativa' && <p className="muted">Ativa: {money(s.price_cents)} por mês, por {METHOD[s.method]}. Renova em {day(s.current_period_end)}.{s.method === 'PIX' && auto && ' O Pix Automático está ligado: o banco paga sozinho.'}</p>}
+      {view === 'ativa' && due && <><p>O próximo Pix vence em {day(due.due_date)}.</p>{payLink}</>}
       {view === 'atrasada' && <><p className="err">O pagamento deste mês não caiu. Pague até {day(addDays(s.current_period_end, b.grace_days))} para continuar enviando HQs.</p>{payLink}</>}
       {view === 'bloqueada' && <><p className="err">Assinatura em atraso. Você continua lendo o que já está na estante, mas não pode enviar HQs novas até pagar.</p>{payLink}</>}
       {view === 'cancelada' && <><p className="muted">Cancelada. Você continua como assinante até {day(s.current_period_end)}, sem novas cobranças.</p>{subscribeBtn}</>}
@@ -97,14 +105,28 @@ function Subscription() {
         <button className="btn ghost block" disabled={busy} onClick={cancel}>{busy ? 'Aguarde…' : view === 'aguardando' ? 'Desistir' : 'Cancelar assinatura'}</button>
       )}
       {msg && <p className={msg.ok ? 'ok' : 'err'} role="status">{msg.text}</p>}
-      {form && <SubscribeSheet billing={b} onClose={() => { setForm(false); load(); }} />}
+      {form && <SubscribeSheet billing={b} onStarted={load} onClose={() => { setForm(false); load(); }} />}
+      {paying && (
+        <Sheet onClose={() => { setPaying(false); load(); }} label="Pagar com Pix">
+          {(close) => <><SheetHead title="Pagar com Pix" onClose={close} /><PixPay payUrl={s?.pay_url} paid={!due} onPaid={load} onClose={close} /></>}
+        </Sheet>
+      )}
     </section>
   );
 }
 
 const addDays = (iso, n) => new Date(new Date(iso).getTime() + n * 86400e3).toISOString();
 
-function SubscribeSheet({ billing, onClose }) {
+function SheetHead({ title, onClose, disabled }) {
+  return (
+    <div className="sheet-head">
+      <h2>{title}</h2>
+      <button className="icon-btn" type="button" onClick={onClose} disabled={disabled} aria-label="Fechar"><IconClose /></button>
+    </div>
+  );
+}
+
+function SubscribeSheet({ billing, onStarted, onClose }) {
   const [price, setPrice] = useState(billing.price_cents);
   const [metodo, setMetodo] = useState('PIX');
   const [nome, setNome] = useState('');
@@ -119,6 +141,7 @@ function SubscribeSheet({ billing, onClose }) {
     setBusy(true); setErr(null);
     try {
       setUrl((await billingAction('assinar', { metodo, nome, cpf, aceite, preco_centavos: price })).url);
+      onStarted(); // a seção passa a conferir o pagamento, e "billing" muda quando ele cair
     } catch (ex) {
       setErr(ex.message);
       if (ex.code === 'preco_mudou') { setAceite(false); getBilling().then((n) => setPrice(n.price_cents)).catch(() => {}); }
@@ -127,14 +150,12 @@ function SubscribeSheet({ billing, onClose }) {
 
   return (
     <Sheet onClose={onClose} label="Assinar o HQverso" locked={busy}>
-        <div className="sheet-head">
-          <h2>Assinar o HQverso</h2>
-          <button className="icon-btn" type="button" onClick={onClose} disabled={busy} aria-label="Fechar"><IconClose /></button>
-        </div>
-        {url ? (
+        <SheetHead title="Assinar o HQverso" onClose={onClose} disabled={busy} />
+        {url && metodo === 'PIX' ? (
+          <PixPay payUrl={url} paid={billing.subscription?.status === 'active'} onPaid={onStarted} onClose={onClose} />
+        ) : url ? (
           <>
-            <p>Tudo pronto. Falta pagar na página do Asaas, que processa os pagamentos do HQverso.</p>
-            {metodo === 'PIX' && <p className="muted">Se o app do seu banco oferecer o Pix Automático, autorize para não precisar pagar à mão todo mês.</p>}
+            <p>Tudo pronto. Falta digitar o cartão na página do Asaas, que processa os pagamentos do HQverso.</p>
             {/* link de verdade: o iPhone bloqueia janelas abertas depois de uma espera */}
             <a className="btn primary block" href={url} target="_blank" rel="noreferrer" onClick={onClose}>Ir para o pagamento</a>
           </>
@@ -151,7 +172,7 @@ function SubscribeSheet({ billing, onClose }) {
             <ResumoContratacao preco={money(price)} tolerancia={billing.grace_days} arrependimento={billing.refund_days} />
             <label className="billing-check"><input type="checkbox" checked={aceite} onChange={(e) => setAceite(e.target.checked)} required /> Li e aceito as condições acima e os Termos de Uso.</label>
             {err && <p className="err" role="alert">{err}</p>}
-            <button className="btn primary block" disabled={busy || !aceite}>{busy ? 'Preparando…' : 'Continuar para o pagamento'}</button>
+            <button className="btn primary block" disabled={busy || !aceite}>{busy ? 'Preparando…' : metodo === 'PIX' ? 'Gerar o Pix' : 'Continuar para o pagamento'}</button>
           </form>
         )}
     </Sheet>

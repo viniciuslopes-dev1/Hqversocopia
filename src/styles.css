@@ -568,3 +568,15 @@ button.dl-row:active { background: var(--line); }
 .resumo h3 { margin: 0 0 4px; font-size: 15px; }
 .billing-form .billing-check { display: flex; align-items: center; gap: 10px; min-height: 44px; color: var(--text); }
 .billing-check input { width: 22px; height: 22px; flex: none; accent-color: var(--accent); }
+.billing-banner { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.billing-banner .btn { flex: none; }
+.upload-unpaid { padding: 14px 0; }
+.pix > p { margin: 8px 0; }
+.pix > p strong { font-size: 22px; }
+.pix-qr { display: block; width: min(240px, 70vw); margin: 12px auto; padding: 10px; border-radius: 14px; background: #fff; }
+.pix .field { margin-top: 10px; font-size: 16px; text-overflow: ellipsis; }
+.pix-wait { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 12px 0; color: var(--muted); font-size: 14px; }
+.pix-wait .spinner { width: 18px; height: 18px; border-width: 2px; }
+.pix-done { padding: 12px 0; text-align: center; }
+.pix-done > span { display: inline-grid; place-items: center; width: 60px; height: 60px; border-radius: 50%; background: var(--accent); color: #fff; }
+.billing .btn.block { white-space: normal; }

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createBilling, deriveState, addMonth, brDate, validCpf } from '../supabase/functions/_shared/billing.js';
 import { createAsaas, asaasEnvironment, AsaasError } from '../supabase/functions/_shared/asaas.js';
-import { billingView, canRefund, maskCpf } from '../src/lib/billing.js';
+import { billingNotice, billingView, canRefund, maskCpf, toPay } from '../src/lib/billing.js';
 
 const USER = { id: 'u1', email: 'cliente@example.com', email_confirmed_at: '2027-01-01' };
 const INPUT = { metodo: 'PIX', nome: 'Maria da Silva', cpf: '529.982.247-25', aceite: true, preco_centavos: 2490 };
@@ -48,6 +48,7 @@ function world({ mode = 'test', exempt = true } = {}) {
     listPixAuthorizations: async () => { call('listPixAuthorizations'); return [{ id: 'aut_1', status: 'ACTIVE' }, { id: 'aut_2', status: 'EXPIRED' }]; },
     cancelPixAuthorization: async (id) => call('cancelPixAuthorization', id),
   };
+  w.asaas = asaas;
   const open = ['pending', 'active', 'past_due'];
   const repo = {
     settings: async () => w.settings,
@@ -499,4 +500,76 @@ test('cartão em análise: nem desistir nem trocar de forma de pagamento', async
   await rejects(w.billing.cancel(USER), 409, /análise/);
   await rejects(w.billing.subscribe(USER, INPUT), 409, /análise/);
   assert.equal(w.remoteSubs.size, 1);
+});
+
+// ---------- Pix dentro do app ----------
+const pixWorld = () => {
+  const w = world();
+  w.auth = [];
+  w.asaas.pixQrCode = async (id) => { if (w.fail.pixQrCode) throw w.fail.pixQrCode; return { payload: 'copia-' + id, encodedImage: 'aW1n' }; };
+  w.asaas.listPixAuthorizations = async () => { if (w.fail.listPix) throw w.fail.listPix; return w.auth; };
+  return w;
+};
+
+test('Pix: devolve o código da cobrança em aberto e avisa quando ela já foi paga', async () => {
+  const w = pixWorld();
+  await rejects(w.billing.pix(USER), 404);
+  await w.billing.subscribe(USER, INPUT);
+  const p = w.lastPay();
+  assert.deepEqual(await w.billing.pix(USER), { pago: false, codigo: 'copia-' + p.id, imagem: 'aW1n', valor_centavos: 2490, vence: '2027-01-10' });
+  w.set(p, 'RECEIVED'); // pagou, e o aviso do Asaas ainda não chegou
+  assert.deepEqual(await w.billing.pix(USER), { pago: true });
+  assert.equal(w.sub().status, 'active');
+});
+
+test('Pix: no atraso, mostra a cobrança mais antiga primeiro', async () => {
+  const w = pixWorld();
+  await w.subscribeAndPay();
+  const second = w.charge(w.sub().provider_subscription_id, '2027-02-10');
+  w.charge(w.sub().provider_subscription_id, '2027-03-10');
+  w.set(second, 'OVERDUE');
+  assert.equal((await w.billing.pix(USER)).codigo, 'copia-' + second.id);
+});
+
+test('Pix: recusa cartão e reembolso, e falha do Asaas não vira código vazio', async () => {
+  const w = pixWorld();
+  await w.billing.subscribe(USER, { ...INPUT, metodo: 'CREDIT_CARD' });
+  await rejects(w.billing.pix(USER), 409, /cartão/);
+  const v = pixWorld();
+  await v.billing.subscribe(USER, INPUT);
+  v.asaas.pixQrCode = async () => ({});
+  await assert.rejects(v.billing.pix(USER), /não devolveu/);
+});
+
+test('Pix Automático: só conta como ligado quando o banco autorizou', async () => {
+  const w = pixWorld();
+  await w.subscribeAndPay();
+  assert.equal((await w.billing.refresh(USER)).pix_automatico, false);
+  w.auth = [{ id: 'a', status: 'CREATED' }];
+  assert.equal((await w.billing.refresh(USER)).pix_automatico, false);
+  w.auth = [{ id: 'a', status: 'ACTIVE' }];
+  assert.equal((await w.billing.refresh(USER)).pix_automatico, true);
+  w.fail.listPix = new Error('fora do ar');
+  assert.equal((await w.billing.refresh(USER)).pix_automatico, null);
+});
+
+test('tela: o Pix do mês seguinte aparece antes de vencer, menos no cartão e no Pix Automático', () => {
+  const now = new Date('2027-02-05T15:00:00Z');
+  const b = (sub = {}, pay = {}) => ({
+    visible: true, current: true, exempt: false,
+    subscription: { status: 'active', method: 'PIX', current_period_end: '2027-02-11T02:59:59Z', refund_requested_at: null, ...sub },
+    payments: [{ status: 'PENDING', due_date: '2027-02-10', amount_cents: 2490, ...pay }, { status: 'RECEIVED', due_date: '2027-01-10', amount_cents: 2490 }],
+  });
+  assert.equal(toPay(b(), false, now).due_date, '2027-02-10');
+  assert.match(billingNotice(b(), false, now).text, /10 de fevereiro/);
+  assert.equal(toPay(b(), true, now), null);
+  assert.equal(toPay(b({ method: 'CREDIT_CARD' }), false, now), null);
+  assert.equal(toPay(b(), false, new Date('2027-01-20T15:00:00Z')), null);
+  assert.equal(toPay(b({ refund_requested_at: '2027-02-01' }), false, now), null);
+  // 23h de Brasília ainda é o mesmo dia
+  assert.ok(toPay(b(), false, new Date('2027-02-04T02:00:00Z')));
+  const late = b({ status: 'past_due' }, { status: 'OVERDUE' });
+  assert.equal(billingNotice(late, true, now).urgent, true);
+  assert.match(billingNotice({ ...late, current: false }, false, now).text, /parado/);
+  assert.equal(billingNotice({ ...late, visible: false }, false, now), null);
 });

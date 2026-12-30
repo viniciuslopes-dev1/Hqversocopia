@@ -3,6 +3,9 @@ import { uploadComic } from '../lib/library.js';
 import { usage } from '../lib/account.js';
 import { ACCEPT } from '../lib/formats.js';
 import { formatBytes } from '../lib/meta.js';
+import { getBilling } from '../lib/billing.js';
+import { IS_COPY } from '../lib/appId.js';
+import { go } from '../App.jsx';
 import Sheet from './Sheet.jsx';
 import { IconClose, IconPlus, IconCheck } from './icons.jsx';
 
@@ -13,6 +16,10 @@ export default function UploadSheet({ onClose, onUploaded, extra, place }) {
 
   const [space, setSpace] = useState(null);
   useEffect(() => { if (!running) usage().then(setSpace).catch(() => {}); }, [running]);
+
+  // app à venda: avisa que falta assinar antes de a pessoa escolher os arquivos. Quem barra é o servidor.
+  const [unpaid, setUnpaid] = useState(false);
+  useEffect(() => { if (!IS_COPY && !extra?.in_catalog) getBilling().then((b) => setUnpaid(b.visible && !b.can_upload)).catch(() => {}); }, [extra?.in_catalog]);
 
   async function start(files) {
     const list = [...files].map((f) => ({ file: f, step: 'Na fila', progress: 0, status: 'queued' }));
@@ -27,6 +34,11 @@ export default function UploadSheet({ onClose, onUploaded, extra, place }) {
         onUploaded(c);
       } catch (e) {
         update({ status: 'error', step: e.message || 'Falhou' });
+        if (e.code === 'sem_assinatura') { // as outras da fila teriam a mesma resposta
+          setUnpaid(true);
+          setItems((old) => old.filter((o) => o.status !== 'queued'));
+          break;
+        }
       }
     }
     setRunning(false);
@@ -39,11 +51,18 @@ export default function UploadSheet({ onClose, onUploaded, extra, place }) {
           <button className="icon-btn" onClick={onClose} disabled={running} aria-label="Fechar"><IconClose /></button>
         </div>
         {place && <p className="muted">Vão para <b>{place}</b>.</p>}
-        <button className="dropzone" onClick={() => input.current.click()}>
-          <IconPlus size={30} />
-          <strong>Escolher arquivos</strong>
-          <span className="muted">CBZ, CBR, CB7, CBT ou PDF · vários de uma vez</span>
-        </button>
+        {unpaid ? (
+          <div className="upload-unpaid">
+            <p>Para enviar HQs, sua assinatura precisa estar em dia. O que já está na estante continua abrindo.</p>
+            <button className="btn primary block" onClick={() => go('/conta')}>Ver assinatura</button>
+          </div>
+        ) : (
+          <button className="dropzone" onClick={() => input.current.click()}>
+            <IconPlus size={30} />
+            <strong>Escolher arquivos</strong>
+            <span className="muted">CBZ, CBR, CB7, CBT ou PDF · vários de uma vez</span>
+          </button>
+        )}
         <input ref={input} type="file" multiple accept={ACCEPT} hidden onChange={(e) => { if (e.target.files.length) start(e.target.files); e.target.value = ''; }} />
         {items.length > 0 && (
           <ul className="upload-list">
