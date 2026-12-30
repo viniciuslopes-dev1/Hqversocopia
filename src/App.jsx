@@ -144,5 +144,5 @@ export default function App() {
   if (/^\/admin(\/|$)/.test(route)) return <Suspense fallback={<div className="splash"><div className="spinner" /></div>}><AdminPage session={session} route={route} /></Suspense>;
   if (reading && !barred) return <PortaoDoAceite key={uid} userId={uid}><Reader key={reading} comicId={reading} />{!IS_COPY && <Paywall />}</PortaoDoAceite>;
   if (!barred) shelf = signIn ? '/' : route;
-  return <PortaoDoAceite key={uid} userId={uid}><Library session={session} route={shelf} />{shelf === '/' && !pass.locked && !pass.open && <InstallWelcome />}{!IS_COPY && <Paywall nag />}</PortaoDoAceite>;
+  return <PortaoDoAceite key={uid} userId={uid}><Library session={session} route={shelf} />{shelf === '/' && (IS_COPY || (pass.ready && !pass.locked && !pass.open)) && <InstallWelcome />}{!IS_COPY && <Paywall nag />}</PortaoDoAceite>;
 }
