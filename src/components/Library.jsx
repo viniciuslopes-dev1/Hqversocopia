@@ -17,6 +17,35 @@ import { ArtHeader, Backdrop, ReadCount, Stack } from './Shelf.jsx';
 import { DownloadBar, DownloadRow, FolderSheet } from './Downloads.jsx';
 import { IconPlus, IconSearch, IconGear, IconBack, IconBook } from './icons.jsx';
 
+// Índice adicional para a estante. Os registros e os IDs originais continuam intactos.
+const ULTIMATE = 'Universo Ultimate';
+const MIDNIGHT = 'Universo Meia-Noite';
+function universeOf(c) {
+  const label = [c.series, c.title, c.collection, c.arc].filter(Boolean).join(' ');
+  if (/\b(?:ultimate|ultimato)\b|^Os Supremos 3\b/i.test(label)) return ULTIMATE;
+  if (/meia[- ]noite|midnight (?:sons|suns|massacre)/i.test(label)) return MIDNIGHT;
+  return null;
+}
+
+function shelfGroups(all) {
+  const groups = new Map();
+  function add(name, item) {
+    if (!groups.has(name)) groups.set(name, []);
+    groups.get(name).push(item);
+  }
+  for (const c of all) {
+    if (c.collection) add(c.collection, c);
+    const name = universeOf(c);
+    if (!name || name === c.collection) continue;
+    const miles = /^Miles Morales: Ultimate Homem-Aranha$/i.test(c.series || '');
+    const arc = miles ? 'Miles Morales – Ultimate Homem-Aranha (2014)' : c.series || arcOf(c);
+    const order = miles ? 5 : name === MIDNIGHT ? c.arc_order : 99;
+    add(name, { ...c, arc, arc_order: order, reading_order: Number(c.issue) * 10 || c.reading_order });
+  }
+  return [...groups].map(([name, items]) => ({ name, items: items.sort(byReadingOrder) }))
+    .sort((a, b) => naturalCompare(a.name, b.name));
+}
+
 const FILTERS = [
   { id: 'all', label: 'Todas' },
   { id: 'unread', label: 'Não lidas' },
@@ -110,18 +139,10 @@ export default function Library({ route }) {
   };
 
   const all = comics || [];
-  const cardProps = (c, extra = {}) => ({ comic: c, cover: covers[c.id], offline: offline.has(c.id), away: away && !offline.has(c.id), onMenu: () => setSheet(c), ...extra });
+  const cardProps = (c, extra = {}) => ({ comic: c, cover: covers[c.id], offline: offline.has(c.id), away: away && !offline.has(c.id), onMenu: () => setSheet(all.find((item) => item.id === c.id) || c), ...extra });
 
   // ---------- coleções e fases ----------
-  const collections = useMemo(() => {
-    const m = new Map();
-    for (const c of all) {
-      if (!c.collection) continue;
-      if (!m.has(c.collection)) m.set(c.collection, []);
-      m.get(c.collection).push(c);
-    }
-    return [...m.entries()].map(([name, items]) => ({ name, items: items.sort(byReadingOrder) })).sort((a, b) => naturalCompare(a.name, b.name));
-  }, [all]);
+  const collections = useMemo(() => shelfGroups(all), [all]);
 
   const arcsOf = (items) => {
     const m = new Map();
@@ -136,7 +157,7 @@ export default function Library({ route }) {
   // ---------- listas planas (filtros e busca) ----------
   const flat = useMemo(() => {
     const q = query.trim().toLowerCase();
-    let l = all.filter((c) => !q || [c.title, c.series, c.collection, c.arc].some((t) => t?.toLowerCase().includes(q)));
+    let l = all.filter((c) => !q || [c.title, c.series, c.collection, c.arc, universeOf(c)].some((t) => t?.toLowerCase().includes(q)));
     if (filter === 'reading') l = l.filter((c) => c.current_page > 0 && !c.finished);
     else if (filter === 'unread') l = l.filter((c) => !c.current_page && !c.finished);
     else if (filter === 'done') l = l.filter((c) => c.finished);
