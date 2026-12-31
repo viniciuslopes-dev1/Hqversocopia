@@ -10,7 +10,7 @@ const MIN = 4; // com menos HQs que isso, o personagem não vira tópico
 
 // Sem acento, sem maiúscula e com hífen virando espaço ("Homem Aranha" também vale)
 const seen = new Map();
-const norm = (s) => {
+export const norm = (s) => {
   if (!s) return '';
   if (!seen.has(s)) seen.set(s, s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/-/g, ' '));
   return seen.get(s);
@@ -47,7 +47,7 @@ const TOPICS = [
 
 // O que diz a editora sem ser nome de personagem com tópico
 const HINTS = [
-  [DC, /\bdc\b|novos 52|gotham|^injustica|infinitas terras|crise infinita|^invasao!|aves de rapina|watchmen|v de vinganca|vertigo|sandman|constantine|monstro do pantano|coringa|mulher gato|novos titas|jovens titas|shazam|adao negro|esquadrao suicida|arqueiro verde|supergirl|lanternas?\b/],
+  [DC, /\bdc\b|novos 52|gotham|^injustica|infinitas terras|crise infinita|^invasao!|aves de rapina|watchmen|v de vinganca|vertigo|sandman|constantine|monstro do pantano|coringa|mulher gato|novos titas|jovens titas|shazam|adao negro|esquadrao suicida|arqueiro verde|supergirl|noites? de trevas|death metal|lanternas?\b/],
   [MARVEL, /marvel|guerras secretas|meia noite|ultimate|ultimato|desafio infinito|aniquilacao|pecado original|eternos|inumanos|guardioes da galaxia|justiceiro|cavaleiro da lua|feiticeira escarlate|pantera negra|star wars/],
 ];
 const guess = (text) => HINTS.find(([, re]) => re.test(text))?.[0] || TOPICS.find((t) => t.test.test(text))?.publisher || TOPICS.find((t) => t.saga?.test(text))?.publisher || null;

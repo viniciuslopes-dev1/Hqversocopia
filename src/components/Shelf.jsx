@@ -20,12 +20,15 @@ export function Shelf({ title, action, onAction, children, className = '', id })
 }
 
 // Coleção, personagem ou equipe: capa grande com o nome por cima
-export function Poster({ name, items, cover, onOpen, onHold }) {
+// "note" troca a quantidade por outro texto; "fresh" põe o selo de nova
+export function Poster({ name, items, cover, note, fresh, onOpen, onHold }) {
   const press = useLongPress(onHold, onOpen);
+  const read = items.filter((c) => c.finished).length;
   return (
     <button className="poster" {...press}>
       <Cover src={cover} lazy />
-      <span className="poster-text"><strong>{name}</strong><small>{items.length} {items.length === 1 ? 'HQ' : 'HQs'}</small></span>
+      <span className="poster-text"><strong>{name}</strong><small>{note || (read ? `${read} de ${items.length} lidas` : `${items.length} ${items.length === 1 ? 'HQ' : 'HQs'}`)}</small></span>
+      {fresh && <span className="stamp">Nova</span>}
     </button>
   );
 }

@@ -1,12 +1,12 @@
 import { go } from '../App.jsx';
-import { IconHome, IconSearch, IconHistory, IconDownload, IconStar } from './icons.jsx';
+import { IconHome, IconBook, IconSearch, IconHistory, IconDownload } from './icons.jsx';
 
 export const TABS = [
   { id: 'home', path: '/', label: 'Início', Icon: IconHome },
-  { id: 'busca', path: '/busca', label: 'Busca', Icon: IconSearch },
+  { id: 'sagas', path: '/sagas', label: 'Sagas', Icon: IconBook },
+  { id: 'busca', path: '/busca', label: 'HQs', Icon: IconSearch },
   { id: 'historico', path: '/historico', label: 'Histórico', Icon: IconHistory },
   { id: 'baixadas', path: '/baixadas', label: 'Baixadas', Icon: IconDownload },
-  { id: 'favoritas', path: '/favoritas', label: 'Favoritas', Icon: IconStar },
 ];
 
 // Embaixo no celular, no topo em telas largas (styles.css)

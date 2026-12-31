@@ -33,17 +33,17 @@ function Resume({ comic, cover, onMenu }) {
   );
 }
 
-function Next({ name, comic, read, cover }) {
+function Next({ name, comic, read, cover, path }) {
   return (
     <article className="slide" onClick={bring}>
       <div className="slide-art"><Cover src={cover} /></div>
       <div className="slide-text">
-        <span className="balloon">{read ? 'Próxima da coleção' : 'Comece por aqui'}</span>
+        <span className="balloon">{read ? 'Próxima da saga' : 'Comece por aqui'}</span>
         <h2>{name}</h2>
         <p>{comic.title}</p>
         <div className="slide-btns">
           <button className="btn primary" onClick={() => go('/read/' + comic.id)}>{read ? 'Ler a próxima' : 'Começar a ler'}</button>
-          <button className="btn" onClick={() => go('/c/' + encodeURIComponent(name))}>Ver coleção</button>
+          <button className="btn" onClick={() => go(path)}>Ver saga</button>
         </div>
       </div>
     </article>
