@@ -7,7 +7,7 @@ import { publisherOf } from '../lib/topics.js';
 import Hero from './Hero.jsx';
 import ComicCard from './ComicCard.jsx';
 import { FolderPoster, NewsPoster, StoryPoster, SuggestionPoster } from './Stories.jsx';
-import { Shelf } from './Shelf.jsx';
+import { Shelf, Poster } from './Shelf.jsx';
 
 const byLast = (a, b) => b.last_read_at.localeCompare(a.last_read_at);
 const started = (s) => s.items.some((c) => c.finished);
@@ -20,6 +20,13 @@ export default function Home({ all: everything, only, filter, stories, topics, c
   const resume = useMemo(() => resumeOf(all)?.comic, [all]);
   const reading = all.filter((c) => c.last_read_at && !c.finished && c.id !== resume?.id).sort(byLast).slice(0, 12);
   const nextOf = (items) => items.find((c) => c.id === resume?.id) || items.find((c) => !c.finished);
+  const ultimate = collections.find(g => g.name === 'Universo Ultimate');
+  const arcs = new Map();
+  for (const c of ultimate?.items || []) {
+    if (!arcs.has(c.arc)) arcs.set(c.arc, []);
+    arcs.get(c.arc).push(c);
+  }
+  const ultimatePath = '/c/' + encodeURIComponent('Universo Ultimate');
   const cover = (items) => covers[(nextOf(items) || items[0]).id];
 
   // sagas: a que está em leitura, as outras começadas e o resto
@@ -49,6 +56,17 @@ export default function Home({ all: everything, only, filter, stories, topics, c
       {news.length > 0 && (
         <Shelf key={'novidades ' + only} id={'novidades ' + only} title="Novidades" className="posters" action="Ver todas" onAction={() => go('/novidades')}>
           {news.map((g) => <NewsPoster key={g.day + g.story.name} group={g} day={g.day} covers={covers} onHold={onHold} />)}
+        </Shelf>
+      )}
+
+      {ultimate && (
+        <Shelf title="Universo Ultimate" id="ultimate" className="posters" action="Ver mais" onAction={() => go(ultimatePath)}>
+          {[...arcs].sort(([a],[b]) => Number(b?.startsWith('6160 · ')) - Number(a?.startsWith('6160 · '))).map(([arc, items]) => {
+            const name = arc?.replace(/^6160 · /, '') || 'Universo Ultimate';
+            const open = arc ? ultimatePath + '/' + encodeURIComponent(arc) : ultimatePath;
+            return <Poster key={name + arc} name={name} items={items} cover={cover(items)}
+              onOpen={() => go(open)} onHold={() => onHold({ name, items, open, label: 'a série inteira' })} />;
+          })}
         </Shelf>
       )}
 

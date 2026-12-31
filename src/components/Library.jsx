@@ -277,6 +277,46 @@ export default function Library({ route }) {
     );
   } else if (inside && !insideItems.length) {
     body = <div className="page">{empty('Nada por aqui', 'Estas HQs mudaram de lugar ou saíram da estante.')}</div>;
+  } else if (view === 'collection' && colName === ULTIMATE) {
+    const groups = arcsOf(insideItems);
+    const modern = groups.filter(a => a.name.startsWith('6160 · '));
+    const classic = groups.filter(a => !modern.includes(a));
+    const books = modern.length ? modern.flatMap(a => a.items) : insideItems;
+    const resume = books.filter(c => c.last_read_at && !c.finished)
+      .sort((a,b) => b.last_read_at.localeCompare(a.last_read_at))[0];
+    const next = resume || books.find(c => !c.finished) || books[0];
+    const section = (title, arcs) => arcs.length > 0 && (
+      <section className="shelf">
+        <div className="shelf-head"><h2>{title}</h2></div>
+        <div className="grid stacks-grid">
+          {arcs.map(a => {
+            const open = '/c/' + enc(ULTIMATE) + '/' + enc(a.name);
+            const name = a.name.replace(/^6160 · /, '');
+            return <Stack key={a.name} name={name} items={a.items} covers={covers}
+              onOpen={() => go(open)} onHold={() => setFolder({name, items:a.items, label:'a série inteira', open})} />;
+          })}
+        </div>
+      </section>
+    );
+    body = <>
+      <Backdrop cover={covers[next.id]} />
+      <div className="art">
+        <span style={{fontWeight:800,letterSpacing:'0.18em',fontSize:12,color:'#ffcf60'}}>
+          MARVEL　 /　 {modern.length ? 'TERRA-6160' : 'CLÁSSICOS'}
+        </span>
+        <h1 style={{lineHeight:0.96,letterSpacing:'-.04em',fontStyle:'italic',textTransform:'uppercase'}}>
+          Universo<br/><span style={{color:'#ffcf60'}}>Ultimate</span>
+        </h1>
+        {modern.length > 0 && <p style={{maxWidth:440,lineHeight:1.45}}>O Criador mudou a história. E se Peter Parker só ganhasse seus poderes depois de adulto?</p>}
+        <ReadCount items={books} />
+        <p className="art-next">{next.title}</p>
+        <button className="btn primary" onClick={() => go('/read/' + next.id)}>
+          {resume ? 'Continuar lendo' : books.every(c => c.finished) ? 'Reler' : next === books[0] ? 'Começar a ler' : 'Ler a próxima'}
+        </button>
+      </div>
+      {section('Novo Universo Ultimate', modern)}
+      {section('Clássicos e outras histórias', classic)}
+    </>;
   } else if (inside) {
     const items = insideItems;
     // no personagem, vale a HQ que já está em andamento; nas outras listas, a ordem de leitura
