@@ -17,6 +17,7 @@ export function authMessage(e) {
   if (code === 'otp_expired') return 'Código errado ou vencido. Confira os números ou peça outro.';
   if (code === 'weak_password') return `Senha fraca. Use pelo menos ${MIN_PASSWORD} caracteres e evite senhas comuns.`;
   if (code === 'same_password') return 'A senha nova precisa ser diferente da atual.';
+  if (needsCurrentPassword(e)) return 'Digite também a senha atual para trocar.';
   if (code === 'email_exists') return 'Não é possível usar este e-mail.';
   if (code === 'email_address_invalid' || code === 'validation_failed') return 'Confira o e-mail digitado.';
   if (code === 'email_address_not_authorized') return 'Não conseguimos enviar e-mail para este endereço.';
@@ -39,14 +40,18 @@ export const requestRecovery = async (email) => check(await sb().auth.resetPassw
 export const confirmRecovery = async (email, token) => check(await sb().auth.verifyOtp({ email, token, type: 'recovery' }));
 
 // ---------- senha e e-mail ----------
-export async function setPassword(password) {
-  check(await sb().auth.updateUser({ password }));
+export async function setPassword(password, current) {
+  check(await sb().auth.updateUser(current ? { password, current_password: current } : { password }));
   await sb().auth.signOut({ scope: 'others' }).catch(() => {}); // quem estava com a senha antiga sai
 }
+// Sem "current", troca direto: quem já entrou não confirma nada. Com ela, confere antes.
 export async function changePassword(email, current, next) {
-  await signIn(email, current);
-  await setPassword(next);
+  if (current) await signIn(email, current);
+  await setPassword(next, current);
 }
+// O servidor pode ser configurado para exigir a senha atual ou um login recente. Nos dois casos basta
+// digitar a senha atual; nunca é preciso código por e-mail.
+export const needsCurrentPassword = (e) => /^(reauthentication_needed|current_password_required)$/.test(e?.code || '');
 export async function requestEmailChange(email, password, newEmail) {
   await signIn(email, password);
   check(await sb().auth.updateUser({ email: newEmail }, { emailRedirectTo: appUrl() }));
