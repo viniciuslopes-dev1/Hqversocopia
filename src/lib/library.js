@@ -199,6 +199,7 @@ export async function clearLocalData() {
   localStorage.removeItem(COVER_KEY);
   sessionStorage.removeItem('lib.filter');
   sessionStorage.removeItem('lib.publisher');
+  sessionStorage.removeItem('lib.topics');
   await clearAllCaches();
 }
 

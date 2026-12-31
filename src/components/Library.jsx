@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useCallback } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useState, useCallback } from 'react';
 import { listComics, localComics, coverUrls, canUpload } from '../lib/library.js';
 import { refreshSaved, useSaved } from '../lib/downloads.js';
 import { arcOf, seriesItems, seriesOf } from '../lib/groups.js';
@@ -7,6 +7,7 @@ import { useOnline } from '../lib/online.js';
 import { naturalCompare } from '../lib/natural.js';
 import { byReadingOrder, comicPlace } from '../lib/order.js';
 import { topicsOf } from '../lib/topics.js';
+import { keepSpot, spotFor } from '../lib/scrollMemory.js';
 import { go } from '../App.jsx';
 import ComicCard from './ComicCard.jsx';
 import UploadSheet from './UploadSheet.jsx';
@@ -121,7 +122,17 @@ export default function Library({ route }) {
   }, [cut, load]);
   useEffect(() => { sessionStorage.setItem('lib.filter', filter); }, [filter]);
   useEffect(() => { localStorage.setItem('lib.sort', sort); }, [sort]);
-  useEffect(() => { window.scrollTo(0, 0); setSheet(null); setFolder(null); setShowRead(false); }, [route]);
+  useEffect(() => { setSheet(null); setFolder(null); setShowRead(false); }, [route]);
+  // cada tela volta ao ponto em que estava (scrollMemory.js); só dá para rolar com a estante carregada
+  const loaded = comics !== null;
+  useLayoutEffect(() => {
+    if (!loaded) return;
+    history.scrollRestoration = 'manual';
+    window.scrollTo(0, spotFor(route));
+    const on = () => keepSpot(route, window.scrollY);
+    addEventListener('scroll', on, { passive: true });
+    return () => removeEventListener('scroll', on);
+  }, [route, loaded]);
   // o título da barra aparece quando o título grande chega nela
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
@@ -185,6 +196,12 @@ export default function Library({ route }) {
       .sort((a, b) => naturalCompare(a.name, b.name));
   }, [all]);
 
+  // HQs da pasta aberta
+  const insideItems = !inside ? [] : view === 'series' ? seriesItems(all, seriesName)
+    : view === 'topic' ? topic?.items || []
+    : view === 'set' ? topic?.sets.find((s) => s.name === parts[2])?.items || []
+    : (collections.find((c) => c.name === colName)?.items || []).filter((c) => view === 'collection' || arcOf(c) === arcName);
+
   // ---------- cabeçalho ----------
   const back = view === 'arc' ? '/c/' + enc(colName) : view === 'series' ? '/busca' : view === 'set' ? '/p/' + enc(parts[1]) : '/';
   const heading = view === 'arc' ? arcName : view === 'collection' ? colName : view === 'series' ? seriesName : view === 'topic' ? parts[1] : view === 'set' ? parts[2] : null;
@@ -230,11 +247,10 @@ export default function Library({ route }) {
         {canAdd && <button className="btn primary" onClick={() => setShowUpload(true)}><IconPlus size={18} /> Adicionar HQs</button>}
       </div>
     );
+  } else if (inside && !insideItems.length) {
+    body = <div className="page">{empty('Nada por aqui', 'Estas HQs mudaram de lugar ou saíram da estante.')}</div>;
   } else if (inside) {
-    const items = view === 'series' ? seriesItems(all, seriesName)
-      : view === 'topic' ? topic?.items || []
-      : view === 'set' ? topic?.sets.find((s) => s.name === parts[2])?.items || []
-      : (collections.find((c) => c.name === colName)?.items || []).filter((c) => view === 'collection' || arcOf(c) === arcName);
+    const items = insideItems;
     // no personagem, vale a HQ que já está em andamento; nas outras listas, a ordem de leitura
     const reading = view === 'topic' && items.filter((c) => c.last_read_at && !c.finished).sort((a, b) => b.last_read_at.localeCompare(a.last_read_at))[0];
     const next = reading || items.find((c) => !c.finished);
@@ -252,7 +268,7 @@ export default function Library({ route }) {
         {items.length > 1 && <div className="dl-page"><DownloadRow label={{ collection: 'a coleção inteira', arc: 'a fase inteira', series: 'a série inteira', topic: 'a lista inteira', set: 'a série inteira' }[view]} items={items} /></div>}
         <section className="shelf">
           <div className="shelf-head">
-            <h2>{view === 'collection' ? 'Fases' : view === 'topic' ? 'Séries e sagas' : view === 'arc' || view === 'set' ? 'Na ordem de leitura' : 'Edições'}</h2>
+            <h2>{view === 'collection' ? 'Fases' : view === 'topic' ? 'Séries e sagas' : view === 'arc' ? 'Na ordem de leitura' : 'Edições'}</h2>
             {before >= 3 && <button className="more" aria-expanded={showRead} onClick={() => setShowRead(!showRead)}>{showRead ? 'Esconder lidas' : `Ver ${before} lidas`}</button>}
           </div>
           {stacks ? (
@@ -263,7 +279,7 @@ export default function Library({ route }) {
                   onHold={() => setFolder({ name: a.name, label: view === 'topic' ? 'a série inteira' : 'a fase inteira', items: a.items, open })} />;
               })}
             </div>
-          ) : grid(items.slice(skip), view === 'arc' || view === 'set' ? (i) => ({ position: skip + i + 1 }) : undefined)}
+          ) : grid(items.slice(skip), view === 'arc' ? (i) => ({ position: skip + i + 1 }) : undefined)}
         </section>
       </>
     );

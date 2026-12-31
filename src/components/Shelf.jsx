@@ -15,23 +15,26 @@ export function Shelf({ title, action, onAction, children, className = '' }) {
   );
 }
 
-// Coleção: capa grande com o nome por cima
-export function Poster({ name, items, cover, onOpen, onHold }) {
+const hqs = (n) => `${n} ${n === 1 ? 'HQ' : 'HQs'}`;
+
+// Coleção na lista do início: capa pequena, nome e quantidade
+export function CollectionRow({ name, items, cover, onOpen, onHold }) {
   const press = useLongPress(onHold, onOpen);
   return (
-    <button className="poster" {...press}>
-      <Cover src={cover} lazy />
-      <span className="poster-text"><strong>{name}</strong><small>{items.length} HQs</small></span>
+    <button className="collection" {...press}>
+      <span className="cover"><Cover src={cover} lazy /></span>
+      <span className="collection-text"><strong>{name}</strong><small>{hqs(items.length)}</small></span>
     </button>
   );
 }
 
-// Personagem ou equipe: recorte largo da capa, para não se confundir com uma coleção
-export function Topic({ name, count, cover, onOpen }) {
+// Personagem ou equipe: recorte largo da capa, só com o nome
+export function Topic({ name, count, cover, onOpen, onHold }) {
+  const press = useLongPress(onHold, onOpen);
   return (
-    <button className="topic" onClick={onOpen}>
+    <button className="topic" {...press} aria-label={`${name}, ${hqs(count)}`}>
       <Cover src={cover} lazy />
-      <span className="topic-text"><strong>{name}</strong><small>{count} HQs</small></span>
+      <strong>{name}</strong>
     </button>
   );
 }

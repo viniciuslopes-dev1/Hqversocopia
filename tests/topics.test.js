@@ -47,3 +47,14 @@ test('mesmo nome em coleções diferentes continua separado', () => {
   const [t] = topicsOf([...many(3, 'Essenciais Marvel', 'Dinastia M', 'Dinastia M'), ...many(2, 'Guerras Secretas', 'Zonas de Guerra 3', 'Dinastia M')]).filter((x) => x.name === 'X-Men');
   assert.deepEqual(t.sets.map((s) => [s.name, s.items.length]), [['Dinastia M (Essenciais Marvel)', 3], ['Dinastia M (Guerras Secretas)', 2]]);
 });
+test('saga sem o nome do personagem entra no tópico, mas só na mesma editora', () => {
+  const names = (all) => topicsOf(all).map((t) => t.name);
+  assert.deepEqual(names(many(4, 'Grandes Sagas Marvel', 'Império Secreto', 'Império Secreto')), ['Vingadores', 'Capitão América']);
+  assert.deepEqual(names(many(4, 'Essenciais DC', 'Guerra Civil dos Lanternas', 'Guerra Civil dos Lanternas')), []);
+  assert.deepEqual(names(many(4, 'Essenciais Marvel', 'Desafio Infinito', 'Desafio Infinito')), []);
+  assert.deepEqual(names(many(4, null, null, 'Flash Gordon')), []);
+});
+test('sem hífen também vale, e HQs sem série ficam juntas', () => {
+  const [t] = topicsOf([1, 2, 3, 4].map((n) => hq(null, null, null, 'Homem Aranha especial ' + n)));
+  assert.deepEqual([t.name, t.sets.map((s) => [s.name, s.items.length])], ['Homem-Aranha', [['Avulsas', 4]]]);
+});
