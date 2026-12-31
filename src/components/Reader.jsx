@@ -98,7 +98,7 @@ export default function Reader({ comicId }) {
   useEffect(() => {
     if (!comic || !count) return;
     const t = setTimeout(() => {
-      const finished = page >= count - 1 ? true : comic.finished && page !== 0 ? comic.finished : false;
+      const finished = page >= count - 1 || !!comic.finished; // reabrir uma HQ lida não a desmarca
       const patch = { current_page: page, last_read_at: new Date().toISOString(), finished };
       updateComic(comic.id, patch, comic).catch(() => {});
     }, 700);

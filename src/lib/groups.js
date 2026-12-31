@@ -1,9 +1,8 @@
-import { naturalCompare } from './natural.js';
-import { byReadingOrder } from './order.js';
+import { byIssue, byReadingOrder } from './order.js';
 
 export const arcOf = (c) => c.arc || 'Outras';
 export const seriesOf = (c) => c.series || c.title;
-export const seriesItems = (all, name) => all.filter((c) => seriesOf(c) === name).sort((a, b) => naturalCompare(a.issue || '', b.issue || ''));
+export const seriesItems = (all, name) => all.filter((c) => seriesOf(c) === name).sort(byIssue);
 
 // Conjuntos a que uma HQ pertence, para baixar tudo de uma vez: a fase e a série.
 // Conjunto de uma HQ só, ou igual ao anterior, não aparece.

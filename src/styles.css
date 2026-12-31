@@ -197,6 +197,11 @@ img { display: block; }
 .poster-text strong { display: block; font-family: var(--display); font-weight: 400; font-size: 18px; line-height: 1.1; color: var(--accent); overflow-wrap: break-word; }
 .poster-text small { display: block; margin-top: 4px; font-size: 12.5px; }
 
+.posters.open .shelf-row { flex-wrap: wrap; overflow: visible; }
+@media (max-width: 699px) { .posters.open .poster { width: calc((100% - 12px) / 2); } }
+.page .shelf-head, .page .posters.open .shelf-row { padding-left: 0; padding-right: 0; }
+.page .count { margin: 12px 0 0; font-size: 14px; color: var(--muted); }
+
 /* próximas da fase: o número é a posição na ordem de leitura */
 .numbered .shelf-row { gap: 6px; }
 .numbered-item { display: flex; align-items: flex-end; }
@@ -211,6 +216,7 @@ img { display: block; }
 
 .grid { display: grid; align-items: start; gap: 20px 12px; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 14px var(--gut) 0; }
 .grid.stacks-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 16px; padding-top: 8px; }
+.grid.all-stories { padding-top: 0; }
 
 /* arte parada atrás da página: o conteúdo sobe por cima dela, que escurece com a rolagem */
 .backdrop { position: fixed; z-index: -1; inset: 0 0 auto; height: 62lvh; overflow: hidden; animation: fade .35s ease; }
@@ -238,6 +244,9 @@ img { display: block; }
 .filters { display: flex; gap: 20px; margin: 8px calc(var(--gut) * -1) 0; padding: 0 var(--gut); overflow-x: auto; scrollbar-width: none; }
 .filters button { flex: none; height: 46px; font-size: 15px; font-weight: 650; color: var(--muted); border-bottom: 3px solid transparent; }
 .filters button.on { color: var(--text); border-color: var(--accent); }
+/* a mesma linha de filtros da busca, no topo do início */
+.view-home .publishers { margin: -6px 0 4px; }
+.publishers { gap: 24px; }
 .list-head { display: flex; align-items: center; justify-content: space-between; margin-top: 12px; font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .sort { background: var(--bg2); color: var(--text); border: 1px solid var(--line); border-radius: 10px; height: 44px; padding: 0 10px; font-size: 14px; }
 .day { margin-top: 24px; }

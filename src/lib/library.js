@@ -1,5 +1,6 @@
 // Acesso às HQs: registros no Supabase, arquivos no Cloudflare R2, capas no bucket comics
 import { APP, IS_COPY, NS } from './appId.js';
+import { forgetSpots } from './scrollMemory.js';
 import { sb, storedSession, BUCKET } from './supabase.js';
 import { openBook, makeCover, sniffFormat } from './formats.js';
 import { parseFileName } from './meta.js';
@@ -197,7 +198,10 @@ export async function coverUrls(comics, { local = false } = {}) {
 export async function clearLocalData() {
   coverCache = {};
   localStorage.removeItem(COVER_KEY);
+  forgetSpots();
   sessionStorage.removeItem('lib.filter');
+  sessionStorage.removeItem('lib.query');
+  sessionStorage.removeItem('lib.publisher');
   await clearAllCaches();
 }
 

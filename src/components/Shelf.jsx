@@ -1,27 +1,34 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { useSaved } from '../lib/downloads.js';
+import { keepRow, rowSpot } from '../lib/scrollMemory.js';
 import { useLongPress } from '../lib/useLongPress.js';
 import Cover from './Cover.jsx';
 
-export function Shelf({ title, action, onAction, children, className = '' }) {
+// "id": a fileira volta ao ponto em que estava
+export function Shelf({ title, action, onAction, children, className = '', id }) {
+  const row = useRef(null);
+  useLayoutEffect(() => { if (id) row.current.scrollLeft = rowSpot(id); }, [id]);
   return (
     <section className={'shelf ' + className}>
       <div className="shelf-head">
         <h2>{title}</h2>
         {action && <button className="more" onClick={onAction}>{action}</button>}
       </div>
-      <div className="shelf-row">{children}</div>
+      <div className="shelf-row" ref={row} onScroll={id ? (e) => keepRow(id, e.currentTarget.scrollLeft) : undefined}>{children}</div>
     </section>
   );
 }
 
-// Coleção: capa grande com o nome por cima
-export function Poster({ name, items, cover, onOpen, onHold }) {
+// Coleção, personagem ou equipe: capa grande com o nome por cima
+// "note" troca a quantidade por outro texto; "fresh" põe o selo de nova
+export function Poster({ name, items, cover, note, fresh, onOpen, onHold }) {
   const press = useLongPress(onHold, onOpen);
+  const read = items.filter((c) => c.finished).length;
   return (
     <button className="poster" {...press}>
       <Cover src={cover} lazy />
-      <span className="poster-text"><strong>{name}</strong><small>{items.length} HQs</small></span>
+      <span className="poster-text"><strong>{name}</strong><small>{note || (read ? `${read} de ${items.length} lidas` : `${items.length} ${items.length === 1 ? 'HQ' : 'HQs'}`)}</small></span>
+      {fresh && <span className="stamp">Nova</span>}
     </button>
   );
 }
