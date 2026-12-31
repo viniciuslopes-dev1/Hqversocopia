@@ -26,8 +26,9 @@ Leitor de HQs em PWA para instalar no iPhone, com estante e progresso salvos no 
 | Parte | Tecnologia |
 |---|---|
 | App | React + Vite, PWA com `vite-plugin-pwa` |
-| ZIP | `fflate` |
-| RAR / 7z / TAR | `libarchive.js` (WebAssembly, roda num worker) |
+| ZIP | índice próprio (`src/lib/zipFile.js`) + `fflate`, uma página por vez direto do arquivo guardado |
+| RAR | `node-unrar-js` (WebAssembly, num worker), uma página por vez (`src/lib/rarFile.js`) |
+| 7z / TAR | `libarchive.js` (WebAssembly, num worker). Carrega o arquivo inteiro na memória: HQ pesada em CB7 ou CBT ainda pode travar |
 | PDF | `pdf.js` |
 | Balões | detector próprio em `src/workers/bubbles.worker.js` (regiões claras fechadas com texto dentro + corte de quadros pelas calhas) |
 | Banco | Supabase: tabelas `comics` e `comic_bubbles` com RLS, bucket privado `comics` |
