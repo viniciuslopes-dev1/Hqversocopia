@@ -26,6 +26,16 @@ export function Poster({ name, items, cover, onOpen, onHold }) {
   );
 }
 
+// Personagem ou equipe: recorte largo da capa, para não se confundir com uma coleção
+export function Topic({ name, count, cover, onOpen }) {
+  return (
+    <button className="topic" onClick={onOpen}>
+      <Cover src={cover} lazy />
+      <span className="topic-text"><strong>{name}</strong><small>{count} HQs</small></span>
+    </button>
+  );
+}
+
 // Fase ou série: capas empilhadas, com a quantidade na de cima
 export function Stack({ name, items, covers, onOpen, onHold, position }) {
   const press = useLongPress(onHold, onOpen);

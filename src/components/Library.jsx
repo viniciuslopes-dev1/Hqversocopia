@@ -6,6 +6,7 @@ import { byDay } from '../lib/history.js';
 import { useOnline } from '../lib/online.js';
 import { naturalCompare } from '../lib/natural.js';
 import { byReadingOrder, comicPlace } from '../lib/order.js';
+import { topicsOf } from '../lib/topics.js';
 import { go } from '../App.jsx';
 import ComicCard from './ComicCard.jsx';
 import UploadSheet from './UploadSheet.jsx';
@@ -80,10 +81,10 @@ export default function Library({ route }) {
   const [showRead, setShowRead] = useState(false); // fase e série começam na próxima, com as lidas recolhidas
   const [folder, setFolder] = useState(null); // pasta segurada: {name, label, items, open}
 
-  // rotas: /c/<coleção>, /c/<coleção>/<fase>, /series/<série> e as abas (TabBar.jsx)
+  // rotas: /c/<coleção>, /c/<coleção>/<fase>, /series/<série>, /p/<personagem>, /p/<personagem>/<série> e as abas (TabBar.jsx)
   const parts = route.split('/').filter(Boolean).map(decodeURIComponent);
-  const view = parts[0] === 'c' ? (parts.length >= 3 ? 'arc' : 'collection') : parts[0] === 'series' ? 'series' : TABS.some((t) => t.id === parts[0]) ? parts[0] : 'home';
-  const inside = view === 'collection' || view === 'arc' || view === 'series';
+  const view = parts[0] === 'c' ? (parts.length >= 3 ? 'arc' : 'collection') : parts[0] === 'series' ? 'series' : parts[0] === 'p' && parts[1] ? (parts[2] ? 'set' : 'topic') : TABS.some((t) => t.id === parts[0]) ? parts[0] : 'home';
+  const inside = view === 'collection' || view === 'arc' || view === 'series' || view === 'topic' || view === 'set';
   const colName = view === 'collection' || view === 'arc' ? parts[1] : null;
   const arcName = view === 'arc' ? parts[2] : null;
   const seriesName = view === 'series' ? parts[1] : null;
@@ -143,6 +144,8 @@ export default function Library({ route }) {
 
   // ---------- coleções e fases ----------
   const collections = useMemo(() => shelfGroups(all), [all]);
+  const topics = useMemo(() => topicsOf(all), [all]);
+  const topic = view === 'topic' || view === 'set' ? topics.find((t) => t.name === parts[1]) : null;
 
   const arcsOf = (items) => {
     const m = new Map();
@@ -183,8 +186,8 @@ export default function Library({ route }) {
   }, [all]);
 
   // ---------- cabeçalho ----------
-  const back = view === 'arc' ? '/c/' + enc(colName) : view === 'series' ? '/busca' : '/';
-  const heading = view === 'arc' ? arcName : view === 'collection' ? colName : view === 'series' ? seriesName : null;
+  const back = view === 'arc' ? '/c/' + enc(colName) : view === 'series' ? '/busca' : view === 'set' ? '/p/' + enc(parts[1]) : '/';
+  const heading = view === 'arc' ? arcName : view === 'collection' ? colName : view === 'series' ? seriesName : view === 'topic' ? parts[1] : view === 'set' ? parts[2] : null;
 
   const header = (
     <header className={'topbar' + (inside && !scrolled ? ' clear' : '')}>
@@ -229,34 +232,38 @@ export default function Library({ route }) {
     );
   } else if (inside) {
     const items = view === 'series' ? seriesItems(all, seriesName)
+      : view === 'topic' ? topic?.items || []
+      : view === 'set' ? topic?.sets.find((s) => s.name === parts[2])?.items || []
       : (collections.find((c) => c.name === colName)?.items || []).filter((c) => view === 'collection' || arcOf(c) === arcName);
-    const next = items.find((c) => !c.finished);
-    const arcs = view === 'collection' ? arcsOf(items) : [];
-    const before = view === 'collection' ? 0 : items.indexOf(next); // lidas antes da próxima
+    // no personagem, vale a HQ que já está em andamento; nas outras listas, a ordem de leitura
+    const reading = view === 'topic' && items.filter((c) => c.last_read_at && !c.finished).sort((a, b) => b.last_read_at.localeCompare(a.last_read_at))[0];
+    const next = reading || items.find((c) => !c.finished);
+    const stacks = view === 'collection' ? arcsOf(items) : view === 'topic' ? topic?.sets || [] : null;
+    const before = stacks ? 0 : items.indexOf(next); // lidas antes da próxima
     const skip = before >= 3 && !showRead ? before : 0;
     body = (
       <>
         <Backdrop cover={covers[(next || items[0])?.id]} />
-        <ArtHeader title={heading} place={view === 'arc' ? colName : null}>
+        <ArtHeader title={heading} place={view === 'arc' ? colName : view === 'set' ? parts[1] : null}>
           <ReadCount items={items} />
           {next && <p className="art-next">{next.current_page > 0 ? 'Você parou em' : 'A próxima é'} <b>{next.title}</b></p>}
           {readButton(next, items)}
         </ArtHeader>
-        {items.length > 1 && <div className="dl-page"><DownloadRow label={{ collection: 'a coleção inteira', arc: 'a fase inteira', series: 'a série inteira' }[view]} items={items} /></div>}
+        {items.length > 1 && <div className="dl-page"><DownloadRow label={{ collection: 'a coleção inteira', arc: 'a fase inteira', series: 'a série inteira', topic: 'a lista inteira', set: 'a série inteira' }[view]} items={items} /></div>}
         <section className="shelf">
           <div className="shelf-head">
-            <h2>{view === 'collection' ? 'Fases' : view === 'arc' ? 'Na ordem de leitura' : 'Edições'}</h2>
+            <h2>{view === 'collection' ? 'Fases' : view === 'topic' ? 'Séries e sagas' : view === 'arc' || view === 'set' ? 'Na ordem de leitura' : 'Edições'}</h2>
             {before >= 3 && <button className="more" aria-expanded={showRead} onClick={() => setShowRead(!showRead)}>{showRead ? 'Esconder lidas' : `Ver ${before} lidas`}</button>}
           </div>
-          {view === 'collection' ? (
+          {stacks ? (
             <div className="grid stacks-grid">
-              {arcs.map((a, i) => {
-                const open = '/c/' + enc(colName) + '/' + enc(a.name);
-                return <Stack key={a.name} position={i + 1} name={a.name} items={a.items} covers={covers} onOpen={() => go(open)}
-                  onHold={() => setFolder({ name: a.name, label: 'a fase inteira', items: a.items, open })} />;
+              {stacks.map((a, i) => {
+                const open = (view === 'topic' ? '/p/' + enc(parts[1]) : '/c/' + enc(colName)) + '/' + enc(a.name);
+                return <Stack key={a.name} position={view === 'topic' ? undefined : i + 1} name={a.name} items={a.items} covers={covers} onOpen={() => go(open)}
+                  onHold={() => setFolder({ name: a.name, label: view === 'topic' ? 'a série inteira' : 'a fase inteira', items: a.items, open })} />;
               })}
             </div>
-          ) : grid(items.slice(skip), view === 'arc' ? (i) => ({ position: skip + i + 1 }) : undefined)}
+          ) : grid(items.slice(skip), view === 'arc' || view === 'set' ? (i) => ({ position: skip + i + 1 }) : undefined)}
         </section>
       </>
     );
@@ -312,7 +319,7 @@ export default function Library({ route }) {
     const items = all.filter((c) => c.favorite).sort((a, b) => naturalCompare(a.title, b.title));
     body = page('Favoritas', items.length ? grid(items, () => ({ showPlace: true })) : empty('Nenhuma favorita', 'Abra os detalhes de uma HQ e toque na estrela.'));
   } else {
-    body = <Home all={all} collections={collections} covers={covers} cardProps={cardProps} onMenu={setSheet} onHold={setFolder} />;
+    body = <Home all={all} collections={collections} topics={topics} covers={covers} cardProps={cardProps} onMenu={setSheet} onHold={setFolder} />;
   }
 
   return (

@@ -153,6 +153,11 @@ img { display: block; }
 .balloon { position: relative; padding: 5px 12px 6px; border-radius: 14px; background: var(--accent); color: var(--accent-ink); font-size: 12.5px; font-weight: 800; line-height: 1.2; }
 .balloon::after { content: ''; position: absolute; left: 15px; top: calc(100% - 1px); width: 13px; height: 9px; background: var(--accent); clip-path: polygon(0 0, 100% 0, 15% 100%); }
 
+/* editora: vale para o início inteiro */
+.publishers { display: flex; gap: 10px; padding: 4px var(--gut) 14px; }
+.publishers button { flex: 1; max-width: 170px; height: 46px; border-radius: 12px; background: var(--card); color: var(--muted); font-family: var(--display); font-size: 15px; }
+.publishers button.on { background: var(--accent); color: var(--accent-ink); box-shadow: 3px 3px 0 var(--violet); }
+
 /* fileiras */
 .shelf { padding-top: 26px; }
 .hero + .shelf { padding-top: 14px; }
@@ -196,6 +201,14 @@ img { display: block; }
 .poster-text { position: absolute; inset: auto 0 0; padding: 70px 12px 12px; background: linear-gradient(transparent, color-mix(in srgb, var(--ink) 88%, transparent) 55%, var(--ink)); }
 .poster-text strong { display: block; font-family: var(--display); font-weight: 400; font-size: 18px; line-height: 1.1; color: var(--accent); overflow-wrap: break-word; }
 .poster-text small { display: block; margin-top: 4px; font-size: 12.5px; }
+
+/* personagens e equipes: quadro largo, com o rosto da capa */
+.topic { position: relative; width: min(42vw, 200px); aspect-ratio: 16 / 10; border-radius: 12px; overflow: hidden; background: var(--card); text-align: left; transition: transform .12s ease; }
+.topic:active { transform: scale(.97); }
+.topic img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; }
+.topic-text { position: absolute; inset: auto 0 0; padding: 24px 11px 9px; background: linear-gradient(transparent, color-mix(in srgb, var(--ink) 85%, transparent) 50%, var(--ink)); }
+.topic-text strong { display: block; font-family: var(--display); font-weight: 400; font-size: 15px; line-height: 1.1; }
+.topic-text small { display: block; margin-top: 3px; font-size: 12px; color: var(--muted); }
 
 /* próximas da fase: o número é a posição na ordem de leitura */
 .numbered .shelf-row { gap: 6px; }
@@ -279,7 +292,7 @@ img { display: block; }
   .dl-page { max-width: calc(var(--gut) * 2 + 520px); }
 }
 @media (hover: hover) {
-  .card:hover .cover, .poster:hover, .stack:hover .cover:first-child { outline: 3px solid var(--accent); outline-offset: -3px; }
+  .card:hover .cover, .poster:hover, .topic:hover, .stack:hover .cover:first-child { outline: 3px solid var(--accent); outline-offset: -3px; }
   .more:hover { text-decoration: underline; }
 }
 @media (prefers-reduced-motion: reduce) {
