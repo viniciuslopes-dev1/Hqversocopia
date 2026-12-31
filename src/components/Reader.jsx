@@ -21,6 +21,7 @@ import PageScrubber from './PageScrubber.jsx';
 import TapGuide from './TapGuide.jsx';
 
 const KEEP = 5; // páginas mantidas em memória ao redor da atual
+const SCROLL_KEEP = 12; // na rolagem, maior que o trecho carregado em volta da tela
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 export default function Reader({ comicId }) {
@@ -721,6 +722,13 @@ function ScrollView({ book, count, page, onPage, onTap, fit }) {
     root.querySelectorAll('[data-i]').forEach((n) => { io.observe(n); cur.observe(n); });
     return () => { io.disconnect(); cur.disconnect(); };
   }, [book, count, onPage]);
+
+  // solta as páginas que ficaram longe, senão a HQ inteira se acumula na memória
+  useEffect(() => {
+    book.trim(page, SCROLL_KEEP);
+    setUrls((o) => (Object.keys(o).some((k) => Math.abs(k - page) > SCROLL_KEEP)
+      ? Object.fromEntries(Object.entries(o).filter(([k]) => Math.abs(k - page) <= SCROLL_KEEP)) : o));
+  }, [book, page]);
 
   const items = useMemo(() => Array.from({ length: count }, (_, i) => i), [count]);
   return (
