@@ -13,7 +13,8 @@ const SAGA = new RegExp([
   'queda do morcego', 'terra de ninguem', 'corte das corujas', 'noites? de trevas', 'death metal', 'morte do superman', 'reino do amanha',
   'noite mais densa', 'dia mais claro', 'hora zero', 'convergencia', 'ultimo ronin', 'ultima cacada',
 ].map((s) => '\\b' + s).join('|'));
-const isSaga = (name) => SAGA.test(norm(name));
+const NOT = /\b(maquina|diario|cao) de guerra\b/; // personagem ou série com "guerra" no nome
+const isSaga = (name) => SAGA.test(norm(name).replace(NOT, ''));
 
 // { name, items, sets: fases na ordem de leitura, saga, publisher }
 // Coleção que é uma saga, ou que é uma série só, vira um item com as fases dentro. Coleção que só junta
@@ -22,11 +23,18 @@ export function storiesOf(all) {
   const map = new Map();
   const add = (key, name, saga, extra, c) => {
     if (!map.has(key)) map.set(key, { name, saga, extra, from: c.collection, items: [] });
-    map.get(key).items.push(c);
+    const s = map.get(key);
+    if (!extra) s.extra = false; // também existe como série: não pode sumir das outras telas
+    s.items.push(c);
   };
+  const collections = new Set(all.map((c) => c.collection).filter(Boolean));
   for (const c of all) {
     const series = c.series || c.title;
-    if (!c.collection) { add('\n' + series, series, isSaga(series), false, c); continue; }
+    if (!c.collection) {
+      // HQ solta com o nome de uma coleção fica junto dela
+      add(collections.has(series) ? series : '\n' + series, series, isSaga(series), false, c);
+      continue;
+    }
     // "Grandes Sagas Marvel" junta sagas; "Guerras Secretas" é uma
     const shelf = /\bsagas\b/.test(norm(c.collection));
     if (!shelf && isSaga(c.collection)) add(c.collection, c.collection, true, false, c);

@@ -7,8 +7,8 @@ import { useOnline } from '../lib/online.js';
 import { naturalCompare } from '../lib/natural.js';
 import { byReadingOrder, comicPlace } from '../lib/order.js';
 import { storiesOf, storyPath } from '../lib/stories.js';
-import { norm, PUBLISHERS, publisherOf, publisherOfAll, topicsOf } from '../lib/topics.js';
-import { keepSpot, parentOf, setShowsRead, showsRead, spotFor } from '../lib/scrollMemory.js';
+import { matches, PUBLISHERS, publisherOf, publisherOfAll, topicsOf } from '../lib/topics.js';
+import { keepSpot, parentOf, rootOf, setShowsRead, showsRead, spotFor } from '../lib/scrollMemory.js';
 import { go } from '../App.jsx';
 import ComicCard from './ComicCard.jsx';
 import UploadSheet from './UploadSheet.jsx';
@@ -119,6 +119,16 @@ export default function Library({ route }) {
     }
   }, []);
   useEffect(() => { load(); }, [load, online]);
+  // voltou para o app depois de um tempo: busca as HQs que chegaram por fora (outro aparelho)
+  useEffect(() => {
+    let left = 0;
+    const on = () => {
+      if (document.visibilityState === 'hidden') left = Date.now();
+      else if (left && Date.now() - left > 60_000) load();
+    };
+    document.addEventListener('visibilitychange', on);
+    return () => document.removeEventListener('visibilitychange', on);
+  }, [load]);
   // servidor sem resposta: tenta de novo ao voltar para o app
   useEffect(() => {
     if (!cut) return;
@@ -194,8 +204,8 @@ export default function Library({ route }) {
 
   // ---------- listas planas (filtros e busca) ----------
   const flat = useMemo(() => {
-    const q = norm(query.trim());
-    let l = all.filter((c) => (!only || publisherOf(c) === only) && (!q || [c.title, c.series, c.collection, c.arc, universeOf(c)].some((t) => norm(t).includes(q))));
+    const q = query.trim();
+    let l = all.filter((c) => (!only || publisherOf(c) === only) && (!q || matches(q, c.title, c.series, c.collection, c.arc, universeOf(c))));
     if (filter === 'reading') l = l.filter((c) => c.current_page > 0 && !c.finished);
     else if (filter === 'unread') l = l.filter((c) => !c.current_page && !c.finished);
     else if (filter === 'done') l = l.filter((c) => c.finished);
@@ -216,10 +226,10 @@ export default function Library({ route }) {
     : (collections.find((c) => c.name === colName)?.items || []).filter((c) => view === 'collection' || arcOf(c) === arcName);
 
   // ---------- cabeçalho ----------
-  const back = view === 'arc' ? '/c/' + enc(colName) : view === 'series' ? '/busca' : view === 'set' ? '/' + parts[0] + '/' + enc(parts[1]) : parentOf(route) || (view === 'story' ? (topic?.saga ? '/sagas' : '/busca') : '/');
+  const back = parentOf(route) || (view === 'arc' ? '/c/' + enc(colName) : view === 'series' ? '/busca' : view === 'set' ? '/' + parts[0] + '/' + enc(parts[1]) : view === 'story' ? (topic?.saga ? '/sagas' : '/busca') : '/');
   // a aba acesa é a da tela de onde se entrou
-  const folderRoute = view === 'set' || view === 'arc' ? back : route;
-  const root = (parentOf(folderRoute) || (view === 'story' || view === 'set' ? back : '/')).split('/')[1];
+  const first = rootOf(route).split('/')[1];
+  const root = first === 's' ? (topic?.saga ? 'sagas' : 'busca') : first === 'favoritas' ? 'busca' : first; // "s": link direto
   const heading = view === 'arc' ? arcName : view === 'collection' ? colName : view === 'series' ? seriesName : view === 'topic' || view === 'story' ? parts[1] : view === 'set' ? parts[2] : null;
 
   const header = (
@@ -304,7 +314,7 @@ export default function Library({ route }) {
     );
   } else if (view === 'busca') {
     const q = query.trim();
-    const has = (name) => norm(name).includes(norm(q));
+    const has = (name) => matches(q, name);
     const mine = shown.stories.filter((s) => !s.extra);
     // por série: a lista inteira; com busca, o que tem o nome procurado, e embaixo as HQs
     const people = q ? shown.topics.filter((t) => has(t.name)) : [];

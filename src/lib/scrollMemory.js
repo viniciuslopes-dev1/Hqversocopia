@@ -16,6 +16,8 @@ export function spotFor(route) {
   return spots.get(route) || 0;
 }
 export const parentOf = (route) => parents.get(route) || null;
+// Primeira tela do caminho até aqui: é a aba que fica acesa
+export const rootOf = (route) => { while (parents.has(route)) route = parents.get(route); return route; };
 export const keepRow = (id, x) => { rows.set(id, x); };
 export const rowSpot = (id) => rows.get(id) || 0;
 export const showsRead = (route) => opened.has(route);

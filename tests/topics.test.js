@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { publisherOf, publisherOfAll, topicsOf } from '../src/lib/topics.js';
+import { matches, publisherOf, publisherOfAll, topicsOf } from '../src/lib/topics.js';
 
 let id = 0;
 const hq = (collection, arc, series, title = series, order = 1) => ({ id: ++id, title, collection, arc, series, arc_order: order, reading_order: id });
@@ -57,4 +57,12 @@ test('saga sem o nome do personagem entra no tópico, mas só na mesma editora',
 test('sem hífen também vale, e HQs sem série ficam juntas', () => {
   const [t] = topicsOf([1, 2, 3, 4].map((n) => hq(null, null, null, 'Homem Aranha especial ' + n)));
   assert.deepEqual([t.name, t.sets.map((s) => [s.name, s.items.length])], ['Homem-Aranha', [['Avulsas', 4]]]);
+});
+test('a busca acha com ou sem travessão e acento, em qualquer ordem', () => {
+  assert.equal(matches('batman a queda do morcego', 'Batman – A Queda do Morcego'), true);
+  assert.equal(matches('clone homem aranha', 'Homem-Aranha – A Saga do Clone'), true);
+  assert.equal(matches('homem formiga', 'Homem-Aranha – A Saga do Clone'), false);
+});
+test('sagas conhecidas da DC que não dizem a editora', () => {
+  for (const series of ['A Noite Mais Densa', 'Crise Final', 'Crise de Identidade', 'O Reino do Amanhã']) assert.equal(publisherOf({ series, title: series }), 'DC', series);
 });

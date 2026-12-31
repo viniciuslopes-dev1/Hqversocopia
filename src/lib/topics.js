@@ -16,6 +16,13 @@ export const norm = (s) => {
   return seen.get(s);
 };
 
+// Busca: vale se todas as palavras digitadas estiverem nos nomes, com ou sem travessão, em qualquer ordem
+const plain = (s) => norm(s).replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+export function matches(query, ...names) {
+  const text = plain(names.filter(Boolean).join(' '));
+  return plain(query).split(' ').every((w) => text.includes(w));
+}
+
 // Na ordem em que aparecem no início.
 // "test": o nome do personagem, em qualquer lugar. "saga": história dele que não diz o nome; só vale na mesma editora.
 const TOPICS = [
@@ -47,7 +54,7 @@ const TOPICS = [
 
 // O que diz a editora sem ser nome de personagem com tópico
 const HINTS = [
-  [DC, /\bdc\b|novos 52|gotham|^injustica|infinitas terras|crise infinita|^invasao!|aves de rapina|watchmen|v de vinganca|vertigo|sandman|constantine|monstro do pantano|coringa|mulher gato|novos titas|jovens titas|shazam|adao negro|esquadrao suicida|arqueiro verde|supergirl|noites? de trevas|death metal|lanternas?\b/],
+  [DC, /\bdc\b|novos 52|gotham|^injustica|infinitas terras|crise infinita|^invasao!|aves de rapina|watchmen|v de vinganca|vertigo|sandman|constantine|monstro do pantano|coringa|mulher gato|novos titas|jovens titas|shazam|adao negro|esquadrao suicida|arqueiro verde|supergirl|noites? de trevas|death metal|noite mais densa|dia mais claro|crise (final|de identidade|nas )|reino do amanha|hora zero|convergencia|flashpoint|ponto de ignicao|corte das corujas|terra de ninguem|queda do morcego|lanternas?\b/],
   [MARVEL, /marvel|guerras secretas|meia noite|ultimate|ultimato|desafio infinito|aniquilacao|pecado original|eternos|inumanos|guardioes da galaxia|justiceiro|cavaleiro da lua|feiticeira escarlate|pantera negra|star wars/],
 ];
 const guess = (text) => HINTS.find(([, re]) => re.test(text))?.[0] || TOPICS.find((t) => t.test.test(text))?.publisher || TOPICS.find((t) => t.saga?.test(text))?.publisher || null;

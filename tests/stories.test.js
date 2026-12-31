@@ -40,3 +40,16 @@ test('o prólogo vem antes do número 1', () => {
   const list = ['1', '2B', 'Prólogo', '10', '2'].map((issue) => ({ title: 'x', series: 'x', issue })).sort(byReadingOrder);
   assert.deepEqual(list.map((c) => c.issue), ['Prólogo', '1', '2', '2B', '10']);
 });
+test('HQ solta com o nome da coleção fica junto dela, sem repetir o nome', () => {
+  const all = [hq('Batman', 'Ano Um', 'Batman'), hq(null, null, 'Batman')];
+  assert.deepEqual(storiesOf(all).map((s) => [s.name, s.items.length]), [['Batman', 2]]);
+});
+test('série com o nome de uma saga da mesma coleção não some das novidades', () => {
+  const all = [hq('Superman', 'A Morte do Superman', 'Superman'), hq('Superman', 'Funeral', 'A Morte do Superman', { created_at: ago(0) })];
+  assert.equal(find(all, 'A Morte do Superman').extra, false);
+  assert.equal(newsOf(storiesOf(all), now)[0].groups[0].story.name, 'A Morte do Superman');
+});
+test('"guerra" no nome do personagem não faz uma saga', () => {
+  for (const s of ['Máquina de Guerra', 'Justiceiro – Diário de Guerra']) assert.equal(find([hq(null, null, s)], s).saga, false, s);
+  assert.equal(find([hq(null, null, 'Guerra Civil')], 'Guerra Civil').saga, true);
+});

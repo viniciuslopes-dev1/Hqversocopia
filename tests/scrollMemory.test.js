@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { forgetSpots, keepSpot, parentOf, setShowsRead, showsRead, spotFor } from '../src/lib/scrollMemory.js';
+import { forgetSpots, keepSpot, parentOf, rootOf, setShowsRead, showsRead, spotFor } from '../src/lib/scrollMemory.js';
 
 test('voltar cai no mesmo ponto; entrar começa do topo', () => {
   forgetSpots();
@@ -30,4 +30,9 @@ test('a seta volta para a tela de onde se entrou', () => {
   forgetSpots();
   spotFor('/sagas'); spotFor('/s/Crise'); spotFor('/s/Crise/Fase'); spotFor('/s/Crise');
   assert.deepEqual([parentOf('/s/Crise/Fase'), parentOf('/s/Crise'), parentOf('/s/Outra')], ['/s/Crise', '/sagas', null]);
+});
+test('fase aberta pelas novidades volta para as novidades', () => {
+  forgetSpots();
+  spotFor('/sagas'); spotFor('/s/Crise'); spotFor('/sagas'); spotFor('/novidades'); spotFor('/s/Crise/Fase');
+  assert.deepEqual([parentOf('/s/Crise/Fase'), rootOf('/s/Crise/Fase'), rootOf('/s/Crise')], ['/novidades', '/novidades', '/sagas']);
 });
