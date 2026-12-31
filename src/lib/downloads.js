@@ -1,8 +1,8 @@
 // Downloads para ler offline: liga a fila ao armazenamento e às telas
 import { useSyncExternalStore } from 'react';
 import { createDownloadQueue } from './downloadQueue.js';
-import { downloadComic, localComic, removeDownload } from './library.js';
-import { cachedIds, clearFileCache, getMisc, onClear, onFileSaved, setMisc, storageEstimate } from './cache.js';
+import { downloadComic, dropPartial, localComic, removeDownload } from './library.js';
+import { cachedIds, clearFileCache, dropOldParts, getMisc, onClear, onFileSaved, setMisc, storageEstimate } from './cache.js';
 import { warmBalloons } from './bubbles.js';
 import { formatBytes } from './meta.js';
 import { isOnline } from './online.js';
@@ -61,7 +61,12 @@ export async function downloadAll(comics) {
   warmBalloons();
   queue.add(missing.map((c) => c.id));
 }
-export const cancelDownloads = (ids) => queue.cancel(ids);
+export const cancelDownloads = (ids) => {
+  const { current, queue: rest } = queue.get();
+  const out = [current, ...rest].filter((id) => id && (!ids || ids.includes(id)));
+  queue.cancel(ids);
+  out.forEach((id) => dropPartial(id).catch(() => {}));
+};
 export const resumeDownloads = () => queue.resume();
 export const dismissDownloads = () => queue.dismiss();
 
@@ -83,6 +88,7 @@ export async function continueDownloads() {
   if (!restored) {
     restored = true;
     const ids = await getMisc(QUEUE).catch(() => null);
+    dropOldParts(ids || []).catch(() => {});
     if (ids?.length) return queue.add(ids);
   }
   if (queue.get().paused === 'offline' || queue.get().paused === 'error') queue.resume();

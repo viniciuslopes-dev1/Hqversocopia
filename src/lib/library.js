@@ -4,8 +4,9 @@ import { forgetSpots } from './scrollMemory.js';
 import { sb, storedSession, BUCKET } from './supabase.js';
 import { openBook, makeCover, sniffFormat } from './formats.js';
 import { parseFileName } from './meta.js';
-import { getMisc, setMisc, removeMisc, getCachedFile, setCachedFile, removeCachedFile, keepCover, onClear, clearAllCaches } from './cache.js';
+import { getMisc, setMisc, removeMisc, setCachedFile, removeCachedFile, cachedIds, partsOf, finishParts, dropParts, keepCover, onClear, clearAllCaches } from './cache.js';
 import { PROGRESS, createProgressLog } from './progressLog.js';
+import { fetchResume } from './fetchResume.js';
 import { isOnline, offlineError, withTimeout } from './online.js';
 
 // ---------- Cloudflare R2, via Edge Function "r2" ----------
@@ -208,35 +209,58 @@ export async function clearLocalData() {
 // ---------- download com progresso ----------
 // O arquivo fica guardado no aparelho junto com os dados, a capa e os balões da HQ.
 // "mustSave": sem espaço para guardar é erro; ao abrir para ler, a leitura segue mesmo assim.
-const DOWNLOAD_BLOCK = 8 * 1024 * 1024;
+// Quem pede a mesma HQ ao mesmo tempo (leitor e fila) divide um download só; ele para quando
+// ninguém mais espera, e o que já veio fica guardado para continuar depois.
+const flights = new Map(); // id -> { promise, abort, users, listeners, progress }
 export async function downloadComic(comic, onProgress, { signal, mustSave = false } = {}) {
-  if (!isOnline()) throw offlineError('Esta HQ ainda não foi baixada neste aparelho. Conecte-se à internet para abrir.');
-  const { urls: [url] } = await r2('get', { keys: [comic.file_path] });
+  const id = comic.id;
+  // um download que está parando ainda pode gravar um bloco: espera ele sair
+  while (flights.get(id)?.abort.signal.aborted) await flights.get(id).promise.catch(() => {});
   signal?.throwIfAborted();
-  const res = await fetch(url, { signal });
-  if (!res.ok) throw new Error(`Falha ao baixar (${res.status})`);
-  const total = comic.file_size || 0;
-  // junta em blocos: o navegador pode guardar um Blob em disco, e milhares de pedaços soltos não
-  const blocks = [];
-  let chunks = [], loose = 0, got = 0;
-  const reader = res.body.getReader();
-  for (;;) {
-    // conexão que caiu sem avisar: um minuto sem receber nada conta como queda
-    const { done, value } = await withTimeout(reader.read(), 60_000).catch((e) => { reader.cancel().catch(() => {}); throw e; });
-    if (done) break;
-    chunks.push(value);
-    got += value.length;
-    loose += value.length;
-    if (loose >= DOWNLOAD_BLOCK) { blocks.push(new Blob(chunks)); chunks = []; loose = 0; }
-    if (total) onProgress?.(Math.min(1, got / total));
+  let f = flights.get(id);
+  if (!f) {
+    if (!isOnline()) throw offlineError('Esta HQ ainda não foi baixada neste aparelho. Conecte-se à internet para abrir.');
+    f = { abort: new AbortController(), users: 0, listeners: new Set(), progress: 0 };
+    flights.set(id, f);
+    f.promise = fly(comic, f).finally(() => flights.delete(id));
   }
-  signal?.throwIfAborted();
-  const blob = new Blob([...blocks, ...chunks]);
+  f.users++;
+  if (onProgress) { f.listeners.add(onProgress); onProgress(f.progress); }
+  let stop;
+  try {
+    const { blob, saved, saveError } = await Promise.race([
+      f.promise,
+      new Promise((_, reject) => { stop = () => reject(signal.reason); signal?.addEventListener('abort', stop); }),
+    ]);
+    if (mustSave && !saved) throw saveError;
+    return blob;
+  } finally {
+    signal?.removeEventListener('abort', stop);
+    f.listeners.delete(onProgress);
+    if (!--f.users) f.abort.abort();
+  }
+}
+
+async function fly(comic, f) {
   const extras = keepExtras(comic);
-  if (mustSave) await extras; // antes do arquivo: "baixada" quer dizer completa
-  try { await setCachedFile(comic.id, blob); } catch (e) { if (mustSave) throw e; return blob; }
-  // daqui em diante vale a cópia guardada: ela é lida do armazenamento, e a da memória pode sair
-  return (await getCachedFile(comic.id).catch(() => null)) || blob;
+  const got = await fetchResume({
+    getUrl: async () => (await r2('get', { keys: [comic.file_path] })).urls[0],
+    parts: partsOf(comic.id),
+    total: comic.file_size || 0,
+    signal: f.abort.signal,
+    online: isOnline,
+    onProgress: (p) => { f.progress = p; f.listeners.forEach((l) => l(p)); },
+  });
+  if (!got.saved) return got;
+  await extras; // "baixada" quer dizer completa
+  try { await finishParts(comic.id); } catch (e) { return { ...got, saved: false, saveError: e }; }
+  return got;
+}
+
+// Desistiu de baixar: libera o espaço do que veio pela metade
+export async function dropPartial(id) {
+  await flights.get(id)?.promise.catch(() => {});
+  if (!flights.has(id) && !(await cachedIds()).includes(id)) await dropParts(id);
 }
 
 // O que mais a HQ usa offline. Nada aqui impede a leitura, então falha não derruba o download.

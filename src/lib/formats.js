@@ -84,7 +84,13 @@ async function openRar(blob) {
       if (recent.size > RECENT) recent.delete(recent.keys().next().value);
       return p;
     },
-    close() { dead = new Error('A HQ foi fechada.'); worker.terminate(); jobs.clear(); recent.clear(); },
+    close() {
+      dead ??= new Error('A HQ foi fechada.');
+      worker.terminate();
+      for (const j of jobs.values()) j.reject(dead);
+      jobs.clear();
+      recent.clear();
+    },
   };
 }
 
@@ -223,7 +229,7 @@ async function openPdf(blob) {
 // ---------------- API única ----------------
 const SMALL = 100 * 1024 * 1024; // até aqui dá para ter o arquivo inteiro na memória
 
-export async function openBook(blob, format) {
+async function openInner(blob, format) {
   const fmt = format || (await sniffFormat(blob, blob.name));
   const real = await sniffFormat(blob, blob.name);
   const use = real || fmt;
@@ -243,6 +249,21 @@ export async function openBook(blob, format) {
   }
   else book = await openLibarchive(blob);
   if (!book.pageCount) throw new Error('Nenhuma página de imagem encontrada neste arquivo.');
+  return { book, use };
+}
+
+// reload() -> Blob: busca de novo o arquivo guardado. O iPhone às vezes invalida um arquivo
+// aberto depois de um tempo em segundo plano, e aí nenhuma página abre mais.
+export async function openBook(blob, format, { reload } = {}) {
+  let { book, use } = await openInner(blob, format);
+  let closed = false, reopening = null, reopenedAt = -Infinity;
+  async function reopen() {
+    const next = (await openInner(await reload(), format)).book;
+    if (closed || next.pageCount !== book.pageCount) return next.close();
+    const old = book;
+    book = next;
+    old.close();
+  }
 
   // cache de object URLs das páginas
   const urls = new Map();
@@ -258,11 +279,20 @@ export async function openBook(blob, format) {
       const p = book.getPageBlob(i).then((b) => {
         const u = URL.createObjectURL(b);
         urls.set(i, u);
-        pending.delete(i);
         return u;
-      });
+      }).finally(() => { if (pending.get(i) === p) pending.delete(i); });
       pending.set(i, p);
       return p;
+    },
+    // a página não abriu: reabre o arquivo e tenta mais uma vez
+    async recover(i) {
+      if (urls.has(i)) { URL.revokeObjectURL(urls.get(i)); urls.delete(i); }
+      if (reload && performance.now() - reopenedAt > 3000) {
+        reopenedAt = performance.now();
+        reopening = reopen().catch(() => {});
+      }
+      await reopening;
+      return this.getPageUrl(i);
     },
     // libera páginas distantes para economizar memória no iPhone
     trim(center, keep = 6) {
@@ -271,6 +301,7 @@ export async function openBook(blob, format) {
       }
     },
     close() {
+      closed = true;
       for (const u of urls.values()) URL.revokeObjectURL(u);
       urls.clear();
       book.close();

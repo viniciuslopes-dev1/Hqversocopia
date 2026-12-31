@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { getComic, updateComic, downloadComic, coverUrls, listComics, localComics, canEdit } from '../lib/library.js';
-import { getCachedFile } from '../lib/cache.js';
+import { getCachedFile, removeCachedFile } from '../lib/cache.js';
+import { isLocked, openError } from '../lib/openError.js';
+import { usePages } from '../lib/usePages.js';
+import { isOnline } from '../lib/online.js';
 import { openBook } from '../lib/formats.js';
 import { getBubbles } from '../lib/bubbles.js';
 import { bubbleSteps } from '../lib/readingOrder.js';
@@ -29,10 +32,11 @@ export default function Reader({ comicId }) {
   const [comic, setComic] = useState(null);
   const [book, setBook] = useState(null);
   const [loading, setLoading] = useState({ step: 'Abrindo…', progress: null });
-  const [error, setError] = useState(null);
+  const [error, setError] = useState(null); // { message, redo: 'continue' | 'download' | null }
+  const [attempt, setAttempt] = useState(0);
   const [cover, setCover] = useState(null); // capa na tela de abertura
   const [page, setPage] = useState(0);
-  const [urls, setUrls] = useState({});
+  const { urls, bad, load, fail, ok, retry, trim } = usePages(book);
   const [ui, setUi] = useState(false); // tela cheia: menus só aparecem com um toque no meio
   const [panel, setPanel] = useState(null); // 'settings' | null
   const [end, setEnd] = useState(false); // tela de fim
@@ -51,7 +55,8 @@ export default function Reader({ comicId }) {
   // ---------- abrir a HQ ----------
   useEffect(() => {
     let alive = true;
-    let opened = null;
+    let opened = null, got = false;
+    const stop = new AbortController();
     (async () => {
       try {
         let blob = await getCachedFile(comicId).catch(() => null);
@@ -61,38 +66,43 @@ export default function Reader({ comicId }) {
         coverUrls([row]).then((u) => alive && setCover(u[row.id])).catch(() => {});
         if (!blob) {
           setLoading({ step: 'Baixando…', progress: 0 });
-          blob = await downloadComic(row, (p) => alive && setLoading({ step: 'Baixando…', progress: p }));
+          blob = await downloadComic(row, (p) => alive && setLoading({ step: 'Baixando…', progress: p }), { signal: stop.signal });
         }
         if (!alive) return;
         setLoading({ step: 'Preparando páginas…', progress: null });
-        opened = await openBook(blob, row.format);
+        got = true;
+        opened = await openBook(blob, row.format, { reload: async () => (await getCachedFile(comicId)) || blob });
         if (!alive) { opened.close(); return; }
         setPage(clamp(row.finished ? 0 : row.current_page || 0, 0, opened.pageCount - 1));
         setBook(opened);
         if (row.page_count !== opened.pageCount) updateComic(row.id, { page_count: opened.pageCount }).catch(() => {});
       } catch (e) {
-        if (alive) setError(e.message || String(e));
+        // baixou e não abriu: o arquivo do aparelho pode ter estragado, então oferece baixar outra vez
+        if (alive) setError({ message: openError(e), redo: isLocked(e) ? null : got && isOnline() ? 'download' : 'continue' });
       }
     })();
-    return () => { alive = false; opened?.close(); };
-  }, [comicId]);
+    return () => { alive = false; stop.abort(); opened?.close(); };
+  }, [comicId, attempt]);
+
+  const again = useCallback(async () => {
+    if (error?.redo === 'download') await removeCachedFile(comicId).catch(() => {});
+    setLoading({ step: 'Abrindo…', progress: null });
+    setError(null);
+    setAttempt((n) => n + 1);
+  }, [error, comicId]);
+  // a internet voltou: continua sozinho de onde parou
+  useEffect(() => {
+    if (error?.redo !== 'continue') return;
+    addEventListener('online', again);
+    return () => removeEventListener('online', again);
+  }, [error, again]);
 
   // ---------- páginas ao redor ----------
   useEffect(() => {
     if (!book || mode === 'scroll') return;
-    let alive = true;
-    for (const i of [page, page + 1, page - 1, page + 2]) {
-      if (i < 0 || i >= count) continue;
-      book.getPageUrl(i).then((u) => alive && u && setUrls((o) => (o[i] === u ? o : { ...o, [i]: u }))).catch(() => {});
-    }
-    book.trim(page, KEEP);
-    setUrls((o) => {
-      const n = {};
-      for (const k in o) if (Math.abs(k - page) <= KEEP) n[k] = o[k];
-      return n;
-    });
-    return () => { alive = false; };
-  }, [book, page, mode, count]);
+    trim(page, KEEP);
+    for (const i of [page, page + 1, page - 1, page + 2]) if (i >= 0 && i < count) load(i);
+  }, [book, page, mode, count, load, trim]);
 
   // ---------- salvar progresso ----------
   useEffect(() => {
@@ -512,7 +522,8 @@ export default function Reader({ comicId }) {
   if (error) {
     return (
       <div className="reader-msg">
-        <p className="err">{error}</p>
+        <p className="err">{error.message}</p>
+        {error.redo && <button className="btn primary" onClick={again}>{error.redo === 'download' ? 'Baixar de novo' : 'Tentar de novo'}</button>}
         <button className="btn" onClick={() => goShelf()}>Voltar para a estante</button>
       </div>
     );
@@ -564,9 +575,10 @@ export default function Reader({ comicId }) {
                       src={urls[i]}
                       alt={`Página ${i + 1}`}
                       draggable={false}
-                      onLoad={current ? measure : undefined}
+                      onLoad={() => { ok(i); if (current) measure(); }}
+                      onError={() => fail(i)}
                     />
-                  ) : <div className="spinner" />}
+                  ) : bad[i] ? <BadPage i={i} onRetry={retry} /> : <div className="spinner" />}
                 </div>
               </div>
             );
@@ -691,10 +703,22 @@ export default function Reader({ comicId }) {
   );
 }
 
+// ---------- página que não abriu ----------
+function BadPage({ i, onRetry }) {
+  const own = (e) => e.stopPropagation(); // o toque no botão não vira a página
+  return (
+    <div className="bad-page" role="status">
+      <strong>A página {i + 1} não abriu</strong>
+      <span>Ela pode estar danificada no arquivo. Você pode seguir para a próxima.</span>
+      <button className="btn" onPointerDown={own} onPointerUp={own} onClick={() => onRetry(i)}>Tentar de novo</button>
+    </div>
+  );
+}
+
 // ---------- rolagem vertical contínua ----------
 function ScrollView({ book, count, page, onPage, onTap, fit }) {
   const ref = useRef(null);
-  const [urls, setUrls] = useState({});
+  const { urls, bad, load, fail, ok, retry, trim } = usePages(book);
   const [ratios, setRatios] = useState({});
   const startPage = useRef(page);
   const tap = useRef(null);
@@ -711,7 +735,7 @@ function ScrollView({ book, count, page, onPage, onTap, fit }) {
         const i = Number(en.target.dataset.i);
         if (en.isIntersecting) {
           for (const j of [i, i + 1, i + 2]) {
-            if (j < count) book.getPageUrl(j).then((u) => setUrls((o) => (o[j] ? o : { ...o, [j]: u }))).catch(() => {});
+            if (j < count) load(j);
           }
         }
       }
@@ -721,14 +745,9 @@ function ScrollView({ book, count, page, onPage, onTap, fit }) {
     }, { root, rootMargin: '-45% 0px -45% 0px' });
     root.querySelectorAll('[data-i]').forEach((n) => { io.observe(n); cur.observe(n); });
     return () => { io.disconnect(); cur.disconnect(); };
-  }, [book, count, onPage]);
+  }, [book, count, onPage, load]);
 
-  // solta as páginas que ficaram longe, senão a HQ inteira se acumula na memória
-  useEffect(() => {
-    book.trim(page, SCROLL_KEEP);
-    setUrls((o) => (Object.keys(o).some((k) => Math.abs(k - page) > SCROLL_KEEP)
-      ? Object.fromEntries(Object.entries(o).filter(([k]) => Math.abs(k - page) <= SCROLL_KEEP)) : o));
-  }, [book, page]);
+  useEffect(() => { trim(page, SCROLL_KEEP); }, [trim, page]);
 
   const items = useMemo(() => Array.from({ length: count }, (_, i) => i), [count]);
   return (
@@ -740,7 +759,8 @@ function ScrollView({ book, count, page, onPage, onTap, fit }) {
     >
       {items.map((i) => (
         <div key={i} data-i={i} className="scroll-page" style={{ aspectRatio: urls[i] ? undefined : `1 / ${ratios[i] || 1.54}` }}>
-          {urls[i] && <img src={urls[i]} alt={`Página ${i + 1}`} draggable={false} onLoad={(e) => { const im = e.currentTarget; setRatios((r) => ({ ...r, [i]: im.naturalHeight / im.naturalWidth })); }} />}
+          {urls[i] && <img src={urls[i]} alt={`Página ${i + 1}`} draggable={false} onError={() => fail(i)} onLoad={(e) => { ok(i); const im = e.currentTarget; setRatios((r) => ({ ...r, [i]: im.naturalHeight / im.naturalWidth })); }} />}
+          {!urls[i] && bad[i] && <BadPage i={i} onRetry={retry} />}
         </div>
       ))}
     </div>
