@@ -1,10 +1,11 @@
 import './promiseCompat.js';
 // Abre arquivos de HQ (CBZ/ZIP, CBR/RAR, CB7/7z, CBT/TAR e PDF) e entrega as páginas como imagens.
-import { unzipSync } from 'fflate';
 import { naturalCompare } from './natural.js';
+import { canRead, zipEntries, zipEntryBlob } from './zipFile.js';
 import { pdfRenderWidth, pageContent } from './pdfScale.js';
 import openjpegUrl from 'pdfjs-dist/wasm/openjpeg.wasm?url';
 import jbig2Url from 'pdfjs-dist/wasm/jbig2.wasm?url';
+import unrarUrl from 'node-unrar-js/esm/js/unrar.wasm?url';
 
 const IMAGE_RE = /\.(jpe?g|png|gif|webp|avif|bmp|jxl)$/i;
 const MIME = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp', avif: 'image/avif', bmp: 'image/bmp', jxl: 'image/jxl' };
@@ -28,24 +29,67 @@ export async function sniffFormat(blob, fileName = '') {
   return map[ext] || (SUPPORTED_EXT.includes(ext) ? ext : null);
 }
 
-// ---------------- ZIP (fflate) ----------------
+// ---------------- ZIP ----------------
 async function openZip(blob) {
-  const data = new Uint8Array(await blob.arrayBuffer());
-  const names = [];
-  unzipSync(data, { filter: (f) => { if (isPageName(f.name)) names.push(f.name); return false; } });
-  names.sort(naturalCompare);
+  const pages = (await zipEntries(blob)).filter((e) => isPageName(e.name)).sort((a, b) => naturalCompare(a.name, b.name));
+  if (!pages.every(canRead)) throw new Error('Este CBZ usa senha ou uma compressão que o leitor não abre.');
   return {
-    pageCount: names.length,
-    async getPageBlob(i) {
-      const name = names[i];
-      const out = unzipSync(data, { filter: (f) => f.name === name });
-      return new Blob([out[name]], { type: mimeOf(name) });
-    },
+    pageCount: pages.length,
+    getPageBlob: (i) => zipEntryBlob(blob, pages[i], mimeOf(pages[i].name)),
     close() {},
   };
 }
 
-// ---------------- RAR / 7z / TAR (libarchive.js em WebAssembly) ----------------
+// ---------------- RAR (unrar em WebAssembly, uma página por vez) ----------------
+const RECENT = 12; // páginas já abertas que ficam à mão: a mesma serve à tela e à busca de balões
+
+async function openRar(blob) {
+  const worker = new Worker(new URL('../workers/rar.worker.js', import.meta.url), { type: 'module' });
+  const jobs = new Map();
+  let seq = 0, dead = null;
+  const files = await new Promise((resolve, reject) => {
+    const die = (message, locked = false) => {
+      dead = Object.assign(new Error(message), { locked });
+      worker.terminate();
+      reject(dead);
+      for (const j of jobs.values()) j.reject(dead);
+      jobs.clear();
+    };
+    worker.onerror = () => die('Não consegui abrir este CBR.');
+    worker.onmessage = ({ data }) => {
+      if (data.failed) return die(data.failed, data.locked);
+      if (data.files) return resolve(data.files);
+      const job = jobs.get(data.id);
+      jobs.delete(data.id);
+      data.error ? job?.reject(new Error(data.error)) : job?.resolve(data.blob);
+    };
+    worker.postMessage({ file: blob, wasm: new URL(unrarUrl, location.href).href });
+  });
+  const pages = files.filter((f) => isPageName(f.name)).sort((a, b) => naturalCompare(a.name, b.name));
+  const recent = new Map();
+  return {
+    pageCount: pages.length,
+    getPageBlob(i) {
+      if (dead) return Promise.reject(dead);
+      let p = recent.get(i);
+      recent.delete(i);
+      if (!p) {
+        p = new Promise((resolve, reject) => {
+          jobs.set(++seq, { resolve, reject });
+          worker.postMessage({ id: seq, at: pages[i].at, type: mimeOf(pages[i].name) });
+        });
+        p.catch(() => { if (recent.get(i) === p) recent.delete(i); });
+      }
+      recent.set(i, p); // o mais novo fica no fim
+      if (recent.size > RECENT) recent.delete(recent.keys().next().value);
+      return p;
+    },
+    close() { dead = new Error('A HQ foi fechada.'); worker.terminate(); jobs.clear(); recent.clear(); },
+  };
+}
+
+// ---------------- 7z / TAR e ZIPs raros (libarchive.js em WebAssembly) ----------------
+// Carrega o arquivo inteiro na memória: não use para CBZ e CBR comuns.
 let archiveMod = null;
 async function loadArchive() {
   if (!archiveMod) {
@@ -78,7 +122,7 @@ async function openLibarchive(blob) {
     return index.get(p) ?? index.get(p + name) ?? index.get(p.endsWith(name) ? p : p + '/' + name);
   };
 
-  // Extrai tudo em segundo plano (RAR "sólido" é muito mais rápido assim do que arquivo por arquivo)
+  // Extrai tudo em segundo plano (num 7z é muito mais rápido assim do que arquivo por arquivo)
   archive.extractFiles((ev) => {
     const i = find(ev);
     if (i !== undefined) waiters[i].res(ev.file);
@@ -129,9 +173,22 @@ async function loadPdf() {
   return pdfjs;
 }
 
+// PDF grande: o pdf.js pede só os trechos de que precisa, em vez de receber o arquivo inteiro
+const BIG_PDF = 32 * 1024 * 1024;
+function pdfRange(lib, blob, onFail) {
+  const range = new lib.PDFDataRangeTransport(blob.size, null);
+  range.requestDataRange = (begin, end) => {
+    blob.slice(begin, end).arrayBuffer().then((b) => range.onDataRange(begin, new Uint8Array(b))).catch(onFail);
+  };
+  return range;
+}
+
 async function openPdf(blob) {
   const lib = await loadPdf();
-  const task = lib.getDocument({ data: new Uint8Array(await blob.arrayBuffer()), BinaryDataFactory: PdfData });
+  const source = blob.size > BIG_PDF
+    ? { range: pdfRange(lib, blob, () => task.destroy()), rangeChunkSize: 512 * 1024, disableAutoFetch: true, disableStream: true }
+    : { data: new Uint8Array(await blob.arrayBuffer()) };
+  const task = lib.getDocument({ ...source, BinaryDataFactory: PdfData });
   const doc = await task.promise;
   const screenW = Math.min(2200, Math.round(Math.max(window.screen.width, window.screen.height) * Math.min(window.devicePixelRatio || 1, 2)));
   let chain = Promise.resolve(); // pdf.js renderiza melhor uma página por vez
@@ -164,6 +221,8 @@ async function openPdf(blob) {
 }
 
 // ---------------- API única ----------------
+const SMALL = 100 * 1024 * 1024; // até aqui dá para ter o arquivo inteiro na memória
+
 export async function openBook(blob, format) {
   const fmt = format || (await sniffFormat(blob, blob.name));
   const real = await sniffFormat(blob, blob.name);
@@ -171,8 +230,18 @@ export async function openBook(blob, format) {
   let book;
   if (use === 'pdf') book = await openPdf(blob);
   else if (use === 'cbz') {
-    try { book = await openZip(blob); } catch { book = await openLibarchive(blob); }
-  } else book = await openLibarchive(blob);
+    try { book = await openZip(blob); } catch (e) {
+      if (blob.size > SMALL) throw e;
+      book = await openLibarchive(blob);
+    }
+  } else if (use === 'cbr') {
+    try { book = await openRar(blob); } catch (e) {
+      // RAR dos anos 90 às vezes só abre no libarchive; num arquivo grande ele derrubaria o app
+      if (e.locked || blob.size > SMALL) throw e;
+      book = await openLibarchive(blob).catch(() => { throw e; });
+    }
+  }
+  else book = await openLibarchive(blob);
   if (!book.pageCount) throw new Error('Nenhuma página de imagem encontrada neste arquivo.');
 
   // cache de object URLs das páginas
