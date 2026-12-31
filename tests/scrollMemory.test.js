@@ -33,6 +33,6 @@ test('a seta volta para a tela de onde se entrou', () => {
 });
 test('fase aberta pelas novidades volta para as novidades', () => {
   forgetSpots();
-  spotFor('/sagas'); spotFor('/s/Crise'); spotFor('/sagas'); spotFor('/novidades'); spotFor('/s/Crise/Fase');
-  assert.deepEqual([parentOf('/s/Crise/Fase'), rootOf('/s/Crise/Fase'), rootOf('/s/Crise')], ['/novidades', '/novidades', '/sagas']);
+  spotFor('/sagas'); spotFor('/s/Crise'); spotFor('/sagas'); spotFor('/'); spotFor('/novidades'); spotFor('/s/Crise/Fase');
+  assert.deepEqual([parentOf('/s/Crise/Fase'), rootOf('/s/Crise/Fase'), rootOf('/s/Crise')], ['/novidades', '/', '/sagas']);
 });

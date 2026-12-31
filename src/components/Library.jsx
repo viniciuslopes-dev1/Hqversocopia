@@ -16,7 +16,7 @@ import ComicSheet from './ComicSheet.jsx';
 import Cover from './Cover.jsx';
 import Home from './Home.jsx';
 import TabBar, { TABS } from './TabBar.jsx';
-import { NewsPage, SagasPage } from './Stories.jsx';
+import { FoldersPage, NewsPage, SagasPage } from './Stories.jsx';
 import { ArtHeader, Backdrop, Poster, ReadCount, Shelf, Stack } from './Shelf.jsx';
 import { DownloadBar, DownloadRow, FolderSheet } from './Downloads.jsx';
 import { IconPlus, IconSearch, IconGear, IconBack, IconBook } from './icons.jsx';
@@ -65,6 +65,7 @@ const EMPTY = {
   all: 'Nenhuma HQ.',
 };
 const SORTS = { recent: 'Recentes', title: 'Título', series: 'Série e número', last: 'Lidas por último' };
+const OWN_PAGES = ['novidades', 'personagens', 'colecoes', 'favoritas']; // telas próprias, com seta de voltar
 const enc = encodeURIComponent;
 
 export default function Library({ route }) {
@@ -89,10 +90,11 @@ export default function Library({ route }) {
   const [folder, setFolder] = useState(null); // pasta segurada: {name, label, items, open}
 
   // rotas: /c/<coleção>, /c/<coleção>/<fase>, /series/<série>, /p/<personagem>, /p/<personagem>/<série>,
-  // /s/<saga ou série>, /s/<saga>/<fase>, /novidades, /favoritas e as abas (TabBar.jsx)
+  // /s/<saga ou série>, /s/<saga>/<fase>, /novidades, /personagens, /colecoes, /favoritas e as abas (TabBar.jsx)
   const parts = route.split('/').filter(Boolean).map(decodeURIComponent);
-  const view = parts[0] === 'c' ? (parts.length >= 3 ? 'arc' : 'collection') : parts[0] === 'series' ? 'series' : (parts[0] === 'p' || parts[0] === 's') && parts[1] ? (parts[2] ? 'set' : parts[0] === 'p' ? 'topic' : 'story') : TABS.some((t) => t.id === parts[0]) || parts[0] === 'novidades' || parts[0] === 'favoritas' ? parts[0] : 'home';
+  const view = parts[0] === 'c' ? (parts.length >= 3 ? 'arc' : 'collection') : parts[0] === 'series' ? 'series' : (parts[0] === 'p' || parts[0] === 's') && parts[1] ? (parts[2] ? 'set' : parts[0] === 'p' ? 'topic' : 'story') : TABS.some((t) => t.id === parts[0]) || OWN_PAGES.includes(parts[0]) ? parts[0] : 'home';
   const inside = view === 'collection' || view === 'arc' || view === 'series' || view === 'topic' || view === 'story' || view === 'set';
+  const own = OWN_PAGES.includes(view);
   const colName = view === 'collection' || view === 'arc' ? parts[1] : null;
   const arcName = view === 'arc' ? parts[2] : null;
   const seriesName = view === 'series' ? parts[1] : null;
@@ -226,7 +228,7 @@ export default function Library({ route }) {
     : (collections.find((c) => c.name === colName)?.items || []).filter((c) => view === 'collection' || arcOf(c) === arcName);
 
   // ---------- cabeçalho ----------
-  const back = parentOf(route) || (view === 'arc' ? '/c/' + enc(colName) : view === 'series' ? '/busca' : view === 'set' ? '/' + parts[0] + '/' + enc(parts[1]) : view === 'story' ? (topic?.saga ? '/sagas' : '/busca') : '/');
+  const back = parentOf(route) || (view === 'arc' ? '/c/' + enc(colName) : view === 'series' ? '/busca' : view === 'set' ? '/' + parts[0] + '/' + enc(parts[1]) : view === 'story' ? (topic?.saga ? '/sagas' : '/busca') : view === 'favoritas' ? '/busca' : '/');
   // a aba acesa é a da tela de onde se entrou
   const first = rootOf(route).split('/')[1];
   const root = first === 's' ? (topic?.saga ? 'sagas' : 'busca') : first === 'favoritas' ? 'busca' : first; // "s": link direto
@@ -234,11 +236,11 @@ export default function Library({ route }) {
 
   const header = (
     <header className={'topbar' + (inside && !scrolled ? ' clear' : '')}>
-      {inside
+      {inside || own
         ? <button className="icon-btn" onClick={() => go(back)} aria-label="Voltar"><IconBack /></button>
         : <button className="brand" onClick={() => go('/')} aria-label="HQverso, ir para o início"><img src="logo.svg" alt="" /></button>}
       {inside && <span className="topbar-title" aria-hidden="true">{heading}</span>}
-      <TabBar active={view === 'series' ? 'busca' : inside ? (TABS.some((t) => t.id === root) ? root : 'home') : view === 'novidades' ? 'home' : view === 'favoritas' ? 'busca' : view} />
+      <TabBar active={view === 'series' ? 'busca' : inside || own ? (TABS.some((t) => t.id === root) ? root : view === 'favoritas' ? 'busca' : 'home') : view} />
       <div className="spacer" />
       {!inside && canAdd && <button className="icon-btn solid" onClick={() => setShowUpload(true)} aria-label="Adicionar HQs"><IconPlus /></button>}
       {!inside && <button className="icon-btn" onClick={() => go('/settings')} aria-label="Configurações"><IconGear /></button>}
@@ -367,6 +369,10 @@ export default function Library({ route }) {
     body = <SagasPage stories={shown.stories} filter={publishers} covers={covers} onHold={setFolder} />;
   } else if (view === 'novidades') {
     body = <NewsPage stories={shown.stories} filter={publishers} covers={covers} onHold={setFolder} />;
+  } else if (view === 'personagens') {
+    body = <FoldersPage title="Personagens e equipes" groups={shown.topics} path="/p/" label="a lista inteira" filter={publishers} covers={covers} onHold={setFolder} />;
+  } else if (view === 'colecoes') {
+    body = <FoldersPage title="Coleções" groups={shown.collections} path="/c/" label="a coleção inteira" filter={publishers} covers={covers} onHold={setFolder} />;
   } else if (view === 'historico') {
     const days = byDay(all);
     body = page('Histórico', days.length ? days.map((d) => (

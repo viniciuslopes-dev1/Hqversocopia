@@ -6,7 +6,9 @@ const opened = new Set(); // fases com as HQs lidas à mostra: sem isso, o ponto
 const parents = new Map(); // pasta -> tela de onde se entrou nela
 let current = null;
 
-const depth = (route) => { const p = route.split('/').filter(Boolean); return ['c', 'p', 's', 'series'].includes(p[0]) ? p.length - 1 : 0; };
+// 0: abas; meio: telas de "Ver todas"; daí para dentro, as pastas
+const OWN = ['novidades', 'personagens', 'colecoes', 'favoritas'];
+const depth = (route) => { const p = route.split('/').filter(Boolean); if (OWN.includes(p[0])) return 0.5; return ['c', 'p', 's', 'series'].includes(p[0]) ? p.length - 1 : 0; };
 
 export const keepSpot = (route, y) => { spots.set(route, y); };
 export function spotFor(route) {

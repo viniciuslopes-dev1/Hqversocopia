@@ -1,15 +1,15 @@
 import { useMemo } from 'react';
 import { go } from '../App.jsx';
 import { newsOf, storyPath } from '../lib/stories.js';
-import { PUBLISHERS } from '../lib/topics.js';
+import { PUBLISHERS, publisherOfAll } from '../lib/topics.js';
 import { Poster, Shelf } from './Shelf.jsx';
 
 const nextOf = (items) => items.find((c) => !c.finished) || items[0];
 
 // Saga ou série
-export function StoryPoster({ story, cover, onHold }) {
+export function StoryPoster({ story, cover, note, onHold }) {
   const open = storyPath(story);
-  return <Poster name={story.name} items={story.items} cover={cover} onOpen={() => go(open)}
+  return <Poster name={story.name} items={story.items} cover={cover} note={note} onOpen={() => go(open)}
     onHold={() => onHold({ name: story.name, label: story.saga ? 'a saga inteira' : 'a série inteira', items: story.items, open })} />;
 }
 
@@ -20,6 +20,37 @@ export function NewsPoster({ group, day, covers, onHold }) {
   return <Poster name={story.name} items={items} cover={covers[items[0].id]} fresh={items.some((c) => !c.last_read_at && !c.finished)}
     note={`${n} ${n === 1 ? 'HQ' : 'HQs'}${day ? ', ' + (/\d/.test(day) ? day : day.toLowerCase()) : ''}`} onOpen={() => go(open)}
     onHold={() => onHold({ name: story.name, label: `${n} ${n === 1 ? 'HQ' : 'HQs'}`, items, open })} />;
+}
+
+// Sugestão do dia: saga abre a saga; HQ abre os detalhes dela
+export function SuggestionPoster({ tip: { story, comic }, cover, onMenu, onHold }) {
+  if (story.saga) return <StoryPoster story={story} cover={cover} note={`Saga, ${story.items.length} ${story.items.length === 1 ? 'HQ' : 'HQs'}`} onHold={onHold} />;
+  return <Poster name={comic.title} items={[comic]} cover={cover} note={`HQ, ${comic.page_count || '?'} páginas`} onOpen={() => onMenu(comic)} onHold={() => onMenu(comic)} />;
+}
+
+// Coleção, personagem ou equipe
+export function FolderPoster({ group, cover, path, label, onHold }) {
+  const open = path + encodeURIComponent(group.name);
+  return <Poster name={group.name} items={group.items} cover={cover} onOpen={() => go(open)} onHold={() => onHold({ name: group.name, label, items: group.items, open })} />;
+}
+
+// "Ver todos" de Personagens e equipes e de Coleções
+export function FoldersPage({ title, groups, path, label, filter, covers, onHold }) {
+  const sorted = useMemo(() => groups.map((g) => ({ ...g, publisher: g.publisher || publisherOfAll(g.items) })), [groups]);
+  const wall = (name, list) => list.length > 0 && (
+    <Shelf key={name} title={name} className="posters open">
+      {list.map((g) => <FolderPoster key={g.name} group={g} cover={covers[nextOf(g.sets ? g.sets[0].items : g.items).id]} path={path} label={label} onHold={onHold} />)}
+    </Shelf>
+  );
+  return (
+    <div className="page">
+      <h1>{title}</h1>
+      {filter}
+      {groups.length === 0 && <p className="count">Nada por aqui.</p>}
+      {PUBLISHERS.map((p) => wall(p, sorted.filter((g) => g.publisher === p)))}
+      {wall('Outras editoras', sorted.filter((g) => !g.publisher))}
+    </div>
+  );
 }
 
 export function SagasPage({ stories, filter, covers, onHold }) {

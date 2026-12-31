@@ -1,21 +1,19 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { go } from '../App.jsx';
 import { resumeOf } from '../lib/resume.js';
 import { newsOf, storyPath } from '../lib/stories.js';
+import { suggestionsOf } from '../lib/suggestions.js';
 import { publisherOf } from '../lib/topics.js';
 import Hero from './Hero.jsx';
 import ComicCard from './ComicCard.jsx';
-import { NewsPoster, StoryPoster } from './Stories.jsx';
-import { Poster, Shelf } from './Shelf.jsx';
+import { FolderPoster, NewsPoster, StoryPoster, SuggestionPoster } from './Stories.jsx';
+import { Shelf } from './Shelf.jsx';
 
-const enc = encodeURIComponent;
 const byLast = (a, b) => b.last_read_at.localeCompare(a.last_read_at);
 const started = (s) => s.items.some((c) => c.finished);
 
 // Início: o que estou lendo, o que chegou, e as três portas do acervo (sagas, personagens e coleções)
 export default function Home({ all: everything, only, filter, stories, topics, collections, covers, cardProps, onMenu, onHold }) {
-  const [open, setOpen] = useState(() => sessionStorage.getItem('lib.open')); // fileira aberta em "Ver todos"
-  useEffect(() => { open ? sessionStorage.setItem('lib.open', open) : sessionStorage.removeItem('lib.open'); }, [open]);
   const all = useMemo(() => (only ? everything.filter((c) => publisherOf(c) === only) : everything), [everything, only]);
 
   // a saga em leitura abre os destaques; as que só foram abertas ficam em "Também em andamento"
@@ -34,13 +32,12 @@ export default function Home({ all: everything, only, filter, stories, topics, c
   ];
   const news = useMemo(() => newsOf(stories).flatMap((d) => d.groups.map((g) => ({ ...g, day: d.day }))).slice(0, 12), [stories]);
 
-  const wall = (title, groups, path, label) => groups.length > 0 && (
-    <Shelf key={title + only + (open === title)} id={open === title ? null : title + only} title={title} className={'posters' + (open === title ? ' open' : '')}
-      action={groups.length > 4 ? (open === title ? 'Ver menos' : path === '/p/' ? 'Ver todos' : 'Ver todas') : null} onAction={() => setOpen(open === title ? null : title)}>
-      {groups.map((g) => (
-        <Poster key={g.name} name={g.name} items={g.items} cover={cover(g.sets ? g.sets[0].items : g.items)} onOpen={() => go(path + enc(g.name))}
-          onHold={() => onHold({ name: g.name, label, items: g.items, open: path + enc(g.name) })} />
-      ))}
+  const today = new Date().toDateString(); // virou o dia com o app aberto: sorteia de novo
+  const tips = useMemo(() => suggestionsOf(stories), [stories, today]);
+
+  const wall = (title, groups, path, label, page) => groups.length > 0 && (
+    <Shelf key={title + only} id={title + only} title={title} className="posters" action={groups.length > 2 ? (path === '/p/' ? 'Ver todos' : 'Ver todas') : null} onAction={() => go(page)}>
+      {groups.map((g) => <FolderPoster key={g.name} group={g} cover={cover(g.sets ? g.sets[0].items : g.items)} path={path} label={label} onHold={onHold} />)}
     </Shelf>
   );
 
@@ -61,7 +58,7 @@ export default function Home({ all: everything, only, filter, stories, topics, c
         </Shelf>
       )}
 
-      {wall('Personagens e equipes', topics, '/p/', 'a lista inteira')}
+      {wall('Personagens e equipes', topics, '/p/', 'a lista inteira', '/personagens')}
 
       {reading.length > 0 && (
         <Shelf title="Também em andamento">
@@ -69,7 +66,13 @@ export default function Home({ all: everything, only, filter, stories, topics, c
         </Shelf>
       )}
 
-      {wall('Coleções', collections, '/c/', 'a coleção inteira')}
+      {tips.length > 0 && (
+        <Shelf key={'sugestões ' + only} id={'sugestões ' + only} title="Sugestões de hoje" className="posters">
+          {tips.map((t) => <SuggestionPoster key={t.story.name} tip={t} cover={covers[t.comic.id]} onMenu={onMenu} onHold={onHold} />)}
+        </Shelf>
+      )}
+
+      {wall('Coleções', collections, '/c/', 'a coleção inteira', '/colecoes')}
     </>
   );
 }
