@@ -202,7 +202,7 @@ export async function clearLocalData() {
   sessionStorage.removeItem('lib.filter');
   sessionStorage.removeItem('lib.query');
   sessionStorage.removeItem('lib.publisher');
-  sessionStorage.removeItem('lib.topics');
+  sessionStorage.removeItem('lib.open');
   await clearAllCaches();
 }
 
