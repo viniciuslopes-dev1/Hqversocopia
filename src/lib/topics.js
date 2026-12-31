@@ -21,7 +21,7 @@ const norm = (s) => {
 const TOPICS = [
   { name: 'Homem-Aranha', publisher: MARVEL, test: /homem aranha|miles morales|aranhaverso/, saga: /amigao da vizinhanca|ilha aranha|universo aranha/ },
   { name: 'Batman', publisher: DC, test: /\bbatman\b/, saga: /detective comics|cavaleiro das trevas/ },
-  { name: 'Vingadores', publisher: MARVEL, test: /\bvingadores\b/, saga: /era de ultron|guerra civil|invasao secreta|imperio secreto|guerra dos reinos|\bo cerco\b|\bos supremos\b|saga de korvac|v force|^infinito$/ },
+  { name: 'Vingadores', publisher: MARVEL, test: /\bvingadores\b/, saga: /era de ultron|guerra civil|invasao secreta|imperio secreto|guerra dos reinos|\bcerco\b|\bos supremos\b|saga de korvac|v force|^infinito$/ },
   { name: 'Superman', publisher: DC, test: /\bsuperman\b|super homem/ },
   { name: 'X-Men', publisher: MARVEL, test: /\bx men\b|wolverine/, saga: /velho logan|\bmagneto\b|dinastia m\b|era do apocalipse|programa de extermin|e de extincao|futuro esquecido|^inferno$|x force|novos mutantes/ },
   { name: 'Mulher-Maravilha', publisher: DC, test: /mulher maravilha/ },

@@ -20,10 +20,11 @@ const hqs = (n) => `${n} ${n === 1 ? 'HQ' : 'HQs'}`;
 // Coleção na lista do início: capa pequena, nome e quantidade
 export function CollectionRow({ name, items, cover, onOpen, onHold }) {
   const press = useLongPress(onHold, onOpen);
+  const read = items.filter((c) => c.finished).length;
   return (
     <button className="collection" {...press}>
       <span className="cover"><Cover src={cover} lazy /></span>
-      <span className="collection-text"><strong>{name}</strong><small>{hqs(items.length)}</small></span>
+      <span className="collection-text"><strong>{name}</strong><small>{read ? `${read} de ${items.length} lidas` : hqs(items.length)}</small></span>
     </button>
   );
 }

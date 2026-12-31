@@ -7,7 +7,7 @@ import { useOnline } from '../lib/online.js';
 import { naturalCompare } from '../lib/natural.js';
 import { byReadingOrder, comicPlace } from '../lib/order.js';
 import { topicsOf } from '../lib/topics.js';
-import { keepSpot, spotFor } from '../lib/scrollMemory.js';
+import { keepSpot, setShowsRead, showsRead, spotFor } from '../lib/scrollMemory.js';
 import { go } from '../App.jsx';
 import ComicCard from './ComicCard.jsx';
 import UploadSheet from './UploadSheet.jsx';
@@ -72,14 +72,15 @@ export default function Library({ route }) {
   const [cut, setCut] = useState(false); // tem rede, mas o servidor não respondeu
   const away = !online || cut;
   const [error, setError] = useState(null);
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(() => sessionStorage.getItem('lib.query') || '');
   const [filter, setFilter] = useState(() => { const f = sessionStorage.getItem('lib.filter'); return FILTERS.some((x) => x.id === f) ? f : 'all'; });
   const [sort, setSort] = useState(() => localStorage.getItem('lib.sort') || 'recent');
   const [showUpload, setShowUpload] = useState(false);
   const [canAdd, setCanAdd] = useState(false);
   useEffect(() => { canUpload().then(setCanAdd); }, [online]);
   const [sheet, setSheet] = useState(null);
-  const [showRead, setShowRead] = useState(false); // fase e série começam na próxima, com as lidas recolhidas
+  const [, redraw] = useState(0);
+  const showRead = showsRead(route); // fase e série começam na próxima, com as lidas recolhidas
   const [folder, setFolder] = useState(null); // pasta segurada: {name, label, items, open}
 
   // rotas: /c/<coleção>, /c/<coleção>/<fase>, /series/<série>, /p/<personagem>, /p/<personagem>/<série> e as abas (TabBar.jsx)
@@ -121,14 +122,16 @@ export default function Library({ route }) {
     return () => { document.removeEventListener('visibilitychange', on); clearInterval(t); };
   }, [cut, load]);
   useEffect(() => { sessionStorage.setItem('lib.filter', filter); }, [filter]);
+  useEffect(() => { sessionStorage.setItem('lib.query', query); }, [query]);
   useEffect(() => { localStorage.setItem('lib.sort', sort); }, [sort]);
-  useEffect(() => { setSheet(null); setFolder(null); setShowRead(false); }, [route]);
+  useEffect(() => { setSheet(null); setFolder(null); }, [route]);
   // cada tela volta ao ponto em que estava (scrollMemory.js); só dá para rolar com a estante carregada
   const loaded = comics !== null;
   useLayoutEffect(() => {
     if (!loaded) return;
     history.scrollRestoration = 'manual';
     window.scrollTo(0, spotFor(route));
+    redraw((n) => n + 1); // entrar de novo numa fase recolhe as lidas
     const on = () => keepSpot(route, window.scrollY);
     addEventListener('scroll', on, { passive: true });
     return () => removeEventListener('scroll', on);
@@ -269,7 +272,7 @@ export default function Library({ route }) {
         <section className="shelf">
           <div className="shelf-head">
             <h2>{view === 'collection' ? 'Fases' : view === 'topic' ? 'Séries e sagas' : view === 'arc' ? 'Na ordem de leitura' : 'Edições'}</h2>
-            {before >= 3 && <button className="more" aria-expanded={showRead} onClick={() => setShowRead(!showRead)}>{showRead ? 'Esconder lidas' : `Ver ${before} lidas`}</button>}
+            {before >= 3 && <button className="more" aria-expanded={showRead} onClick={() => { setShowsRead(route, !showRead); redraw((n) => n + 1); }}>{showRead ? 'Esconder lidas' : `Ver ${before} lidas`}</button>}
           </div>
           {stacks ? (
             <div className="grid stacks-grid">
