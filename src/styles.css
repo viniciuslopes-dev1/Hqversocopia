@@ -334,9 +334,9 @@ img { display: block; }
 .chat-turn { display: flex; flex-direction: column; gap: 8px; scroll-margin-top: 8px; }
 .chat-msg { align-self: flex-start; max-width: 88%; margin: 0; padding: 10px 14px; border-radius: 16px 16px 16px 4px; background: var(--card); white-space: pre-wrap; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
 .chat-msg.mine { align-self: flex-end; border-radius: 16px 16px 4px 16px; background: var(--accent); color: var(--accent-ink); font-weight: 600; }
-.chat-pick { display: flex; align-items: center; gap: 12px; width: 88%; padding: 8px; border-radius: 12px; border: 1px solid var(--line); text-align: left; }
-.chat-pick:active { background: var(--card); }
-.chat-pick .cover { flex: none; width: 46px; }
+.chat-picks { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 2px 0 6px; }
+.chat-picks .poster { width: 100%; }
+.chat-picks .poster-text strong { font-size: 16px; }
 .chat-wait { display: flex; gap: 5px; padding: 16px 14px; }
 .chat-wait i { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); animation: chat-dot 1s ease-in-out infinite alternate; }
 .chat-wait i:nth-child(2) { animation-delay: .2s; }

@@ -3,8 +3,8 @@ import { go } from '../App.jsx';
 import { ask, MAX_QUESTION } from '../lib/chat.js';
 import { storyPath } from '../lib/stories.js';
 import { sb } from '../lib/supabase.js';
-import Cover from './Cover.jsx';
 import Sheet from './Sheet.jsx';
+import { Poster } from './Shelf.jsx';
 import { IconBubble, IconClose, IconUp } from './icons.jsx';
 
 const IDEAS = ['O que eu leio hoje?', 'Uma saga curta para o fim de semana', 'Por onde começo com o Batman?'];
@@ -72,7 +72,11 @@ function Talk({ stories, covers, online, close }) {
         {list.map((m, i) => (
           <div key={i} className="chat-turn" ref={i === mark ? last : null}>
             <p className={'chat-msg' + (m.role === 'user' ? ' mine' : '')}>{m.text}</p>
-            {m.picks?.map((name) => stories.find((s) => s.name === name)).filter(Boolean).map((s) => <Pick key={s.name} story={s} covers={covers} />)}
+            {m.picks?.length > 0 && (
+              <div className="chat-picks">
+                {m.picks.map((name) => stories.find((s) => s.name === name)).filter(Boolean).map((s) => <Pick key={s.name} story={s} covers={covers} />)}
+              </div>
+            )}
           </div>
         ))}
         {busy && <p className="chat-msg chat-wait" aria-label="Procurando na estante"><i /><i /><i /></p>}
@@ -91,15 +95,8 @@ function Talk({ stories, covers, online, close }) {
   );
 }
 
+// Capa grande, igual às do início. Tocar abre a página da saga ou série
 function Pick({ story, covers }) {
-  const next = story.items.find((c) => !c.finished) || story.items[0], n = story.items.length;
-  return (
-    <button className="chat-pick" onClick={() => go(storyPath(story))}>
-      <span className="cover"><Cover src={covers[next.id]} /></span>
-      <span className="card-text">
-        <span className="card-title">{story.name}</span>
-        <span className="card-sub">{story.saga ? 'Saga' : 'Série'}, {n} {n === 1 ? 'HQ' : 'HQs'}</span>
-      </span>
-    </button>
-  );
+  const open = () => go(storyPath(story)), next = story.items.find((c) => !c.finished && covers[c.id]) || story.items.find((c) => covers[c.id]);
+  return <Poster name={story.name} items={story.items} cover={covers[next?.id]} onOpen={open} onHold={open} />;
 }
