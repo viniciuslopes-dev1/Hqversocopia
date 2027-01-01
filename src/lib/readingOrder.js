@@ -42,6 +42,22 @@ export function keepChainsTogether(list) {
   return out;
 }
 
+// Põe um balão novo na fila sem desfazer a ordem arrumada à mão: entra logo depois
+// do balão que viria antes dele na ordem automática.
+export function insertBox(boxes, box, panels, rtl) {
+  const auto = orderBoxes([...boxes, box], panels, rtl);
+  const before = auto[auto.indexOf(box) - 1];
+  const at = before ? boxes.indexOf(before) + 1 : 0;
+  return [...boxes.slice(0, at), box, ...boxes.slice(at)];
+}
+
+// Tira o item da posição "from" e põe na posição "to"
+export function moveItem(list, from, to) {
+  const out = [...list];
+  out.splice(to, 0, ...out.splice(from, 1));
+  return out;
+}
+
 // Passos do modo balão: cada passo é um balão, ou uma fala encadeada inteira.
 export function bubbleSteps(boxes, together = true) {
   const steps = [];
