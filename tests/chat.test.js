@@ -53,3 +53,46 @@ test('sem entrar na conta não chega na IA', async () => {
   assert.equal(res.status, 401);
   assert.equal(res.headers.get('access-control-allow-origin'), 'https://viniciuslopes-dev1.github.io');
 });
+
+test('chat aceita leitor da copia e administrador, mas rejeita sessões e contas sem acesso', async (t) => {
+  const uid = 'a1b2c3d4-1234-4321-1234-a1b2c3d4e5f6';
+  const cases = [
+    { name: 'leitor', account: { app: 'copia' }, status: 400, shelf: true },
+    { name: 'administrador', account: { app: 'venda' }, admin: true, status: 400, shelf: true },
+    { name: 'outro app', account: { app: 'venda' }, admin: false, status: 403 },
+    { name: 'bloqueada', account: { app: 'copia', blocked_at: '2026-12-01' }, status: 403 },
+    { name: 'exclusão', account: { app: 'copia', deleting_at: '2026-12-01' }, status: 403 },
+    { name: 'sem conta', account: null, status: 403 },
+    { name: 'token inválido', invalid: true, status: 401 },
+  ];
+  for (const c of cases) await t.test(c.name, async (sub) => {
+    const calls = [];
+    sub.mock.method(globalThis, 'fetch', async (url, init) => {
+      const path = new URL(url).pathname, query = new URL(url).searchParams;
+      calls.push(path);
+      assert.equal(init.headers.Authorization, 'Bearer test-token');
+      if (path === '/auth/v1/user') return Response.json({ id: uid }, { status: c.invalid ? 401 : 200 });
+      if (path === '/rest/v1/accounts') {
+        assert.equal(query.get('user_id'), 'eq.' + uid);
+        return Response.json(c.account ? [c.account] : []);
+      }
+      if (path === '/rest/v1/rpc/is_admin') return Response.json(c.admin);
+      if (path === '/rest/v1/comics') {
+        assert.equal(query.get('app'), 'eq.copia');
+        return Response.json([]);
+      }
+      if (path === '/rest/v1/comic_progress') {
+        assert.equal(query.get('user_id'), 'eq.' + uid);
+        return Response.json([]);
+      }
+      assert.fail('Não deveria chamar: ' + path);
+    });
+    // Pergunta vazia chega à validação de leitura só para a conta autorizada; nunca chama o Gemini.
+    const res = await POST(new Request('https://x/api/sugestoes', { method: 'POST', body: '{}', headers: { authorization: 'Bearer test-token' } }));
+    assert.equal(res.status, c.status);
+    assert.equal(calls.includes('/rest/v1/comics'), !!c.shelf);
+    assert.equal(calls.includes('/rest/v1/comic_progress'), !!c.shelf);
+    if (c.account?.app === 'copia') assert.equal(calls.includes('/rest/v1/rpc/is_admin'), false);
+    if (c.shelf) assert.equal((await res.json()).error, 'Escreva uma pergunta.');
+  });
+});

@@ -70,7 +70,7 @@ const SORTS = { recent: 'Recentes', title: 'Título', series: 'Série e número'
 const OWN_PAGES = ['novidades', 'personagens', 'colecoes', 'favoritas']; // telas próprias, com seta de voltar
 const enc = encodeURIComponent;
 
-export default function Library({ route }) {
+export default function Library({ route, session }) {
   const [comics, setComics] = useState(null);
   const [covers, setCovers] = useState({});
   const offline = useSaved();
@@ -447,7 +447,7 @@ export default function Library({ route }) {
       {showUpload && <UploadSheet onClose={() => setShowUpload(false)} onUploaded={(c) => { setComics((l) => [c, ...(l || [])]); coverUrls([c]).then((u) => setCovers((o) => ({ ...o, ...u }))); }} />}
       {sheet && <ComicSheet comic={sheet} all={all} covers={covers} cardProps={cardProps} away={away && !offline.has(sheet.id)} onClose={() => setSheet(null)} onChanged={onChanged} />}
       {folder && <FolderSheet folder={folder} covers={covers} onClose={() => setFolder(null)} />}
-      {IS_COPY && canAdd && view === 'home' && all.length > 0 && <Chat stories={stories} covers={covers} online={!away} />}
+      {IS_COPY && session?.user?.id && view === 'home' && all.length > 0 && <Chat key={session.user.id} userId={session.user.id} stories={stories} covers={covers} online={!away} />}
       <DownloadBar comics={all} />
     </main>
   );

@@ -1,4 +1,4 @@
-// Chat de sugestões de leitura (roda na Vercel), só para a conta do administrador. Fala com o Gemini, do Google,
+// Chat de sugestões de leitura (roda na Vercel), para as contas autorizadas da cópia. Fala com o Gemini, do Google,
 // no plano grátis. A chave fica só na Vercel (GEMINI_API_KEY).
 //
 // O chat só serve para sugerir o que ler, e quem garante é este arquivo, não a boa vontade da IA:
@@ -75,11 +75,23 @@ async function rest(path, token, init = {}) {
   return res.json();
 }
 
-// Quem confere a conta é o banco
-async function adminId(token) {
+// Confere a sessão no Supabase Auth e as permissões da conta no banco.
+// A estante e o progresso continuam sujeitos às regras RLS do próprio usuário.
+async function readerId(token) {
   if (!token) throw new Refused('Entre na sua conta de novo.', 401);
-  if ((await rest('rpc/is_admin', token, { method: 'POST', body: '{}' })) !== true) throw new Refused('O chat não está disponível nesta conta.', 403);
-  return JSON.parse(Buffer.from(token.split('.')[1], 'base64url')).sub;
+  const res = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
+    headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + token }, signal: AbortSignal.timeout(10_000),
+  });
+  if (res.status === 400 || res.status === 401 || res.status === 403 || res.status === 404) throw new Refused('Entre na sua conta de novo.', 401);
+  if (!res.ok) throw new Error('Auth ' + res.status);
+  const user = await res.json();
+  const id = user?.id;
+  if (typeof id !== 'string' || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id)) throw new Refused('Entre na sua conta de novo.', 401);
+  const [account] = await rest(`accounts?select=app,blocked_at,deleting_at&user_id=eq.${id}`, token);
+  const unavailable = () => new Refused('O chat não está disponível nesta conta.', 403);
+  if (!account || account.blocked_at || account.deleting_at) throw unavailable();
+  if (account.app !== 'copia' && (await rest('rpc/is_admin', token, { method: 'POST', body: '{}' })) !== true) throw unavailable();
+  return id;
 }
 
 async function shelf(token, id) {
@@ -146,8 +158,8 @@ export async function answer(stories, body) {
 }
 
 async function suggest(req) {
-  const token = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
-  const id = await adminId(token);
+  const token = /^Bearer\s+(\S+)$/i.exec(req.headers.get('authorization') || '')?.[1];
+  const id = await readerId(token);
   const body = await req.json().catch(() => null);
   if (tooMany(id)) throw new Refused('Muitas perguntas seguidas. Espere alguns minutos e tente de novo.', 429);
   return answer(await shelf(token, id), body);

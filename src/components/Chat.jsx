@@ -8,21 +8,21 @@ import { Poster } from './Shelf.jsx';
 import { IconBubble, IconClose, IconUp } from './icons.jsx';
 
 const IDEAS = ['O que eu leio hoje?', 'Uma saga curta para o fim de semana', 'Por onde começo com o Batman?'];
-let saved = []; // a conversa continua ao voltar de uma HQ e some ao fechar o app
+const saved = new Map(); // a conversa continua por conta ao voltar de uma HQ e some ao fechar o app
 
 // Botão flutuante do início e a janelinha em que a IA sugere o que ler
-export default function Chat({ stories, covers, online }) {
+export default function Chat({ userId, stories, covers, online }) {
   const [open, setOpen] = useState(false);
   return (
     <>
       <button className="chat-fab" onClick={() => setOpen(true)} aria-label="Perguntar o que ler" aria-haspopup="dialog"><IconBubble size={26} /></button>
-      {open && <Sheet className="chat-sheet" label="O que ler?" onClose={() => setOpen(false)}>{(close) => <Talk stories={stories} covers={covers} online={online} close={close} />}</Sheet>}
+      {open && <Sheet className="chat-sheet" label="O que ler?" onClose={() => setOpen(false)}>{(close) => <Talk userId={userId} stories={stories} covers={covers} online={online} close={close} />}</Sheet>}
     </>
   );
 }
 
-function Talk({ stories, covers, online, close }) {
-  const [list, setList] = useState(saved); // { role, text, picks: [nome] }
+function Talk({ userId, stories, covers, online, close }) {
+  const [list, setList] = useState(() => saved.get(userId) || []); // { role, text, picks: [nome] }
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
@@ -51,8 +51,9 @@ function Talk({ stories, covers, online, close }) {
     try {
       const turns = before.flatMap((m, i) => (m.role === 'user' ? [{ question: m.text, picks: before[i + 1]?.picks }] : []));
       const { text, picks } = await ask(sb(), { question, before: turns });
-      saved = [...asked, { role: 'assistant', text, picks }];
-      if (alive.current) setList(saved);
+      const next = [...asked, { role: 'assistant', text, picks }];
+      saved.set(userId, next);
+      if (alive.current) setList(next);
     } catch (e) {
       if (alive.current) { setList(before); setDraft(question); setError(e.message); } // a pergunta volta para o campo
     } finally {
