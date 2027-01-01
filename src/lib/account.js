@@ -117,6 +117,7 @@ export const EXPORT_TABLES = [
   { table: 'comics', name: 'hqs' },
   { table: 'comic_progress', name: 'progresso_de_leitura' },
   { table: 'comic_bubbles', name: 'baloes_ajustados_a_mao', only: { edited: true } },
+  { table: 'comic_bubbles_user', name: 'baloes_arrumados_na_propria_conta', optional: true },
   { table: 'uploads', name: 'arquivos_enviados' },
   { table: 'legal_acceptances', name: 'aceites', optional: true },
   { table: 'access_logs', name: 'registros_de_acesso', optional: true },

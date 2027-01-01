@@ -1,4 +1,4 @@
-// Balões: cache em memória -> Supabase -> detecção local (worker)
+// Balões: cache em memória -> os que a conta arrumou -> os da HQ (iguais para todos) -> detecção local (worker)
 import { sb } from './supabase.js';
 import { getMisc, setMisc, onClear } from './cache.js';
 import { isOnline, withTimeout } from './online.js';
@@ -65,6 +65,7 @@ export async function detectOnBlob(blob, rtl) {
 const mem = new Map(); // `${comicId}:${page}` -> {boxes, panels, edited}
 onClear(() => mem.clear());
 
+// O que cada conta arrumou fica em comic_bubbles_user e vale só para ela; comic_bubbles guarda a detecção.
 // Balões guardados no aparelho com a HQ baixada: {página: {boxes, edited, pending}}.
 // "pending": correção feita à mão que ainda não chegou ao servidor.
 const localKey = (comicId) => 'baloes:' + comicId;
@@ -80,7 +81,7 @@ export async function flushBubbles() {
     const [comicId, page] = key.split(':');
     const row = await localRow(comicId, page);
     if (row?.pending) {
-      if (!(await push(comicId, Number(page), row.boxes, true))) return;
+      if (!(await pushMine(comicId, Number(page), row.boxes))) return;
       await saveLocal(comicId, page, { ...row, pending: false });
     }
     await setMisc(PENDING, (await pendingList()).filter((k) => k !== key));
@@ -114,11 +115,15 @@ export async function getBubbles(comicId, page, getBlob, rtl) {
   };
   const kept = await localRow(comicId, page);
   if (kept?.pending) return use(unpack(kept));
+  let answered = false; // o servidor respondeu: só assim a detecção nova pode entrar no lugar da guardada
   try {
     if (!isOnline()) throw new Error('offline');
-    const { data, error } = await withTimeout(sb().from('comic_bubbles').select('boxes, edited').eq('comic_id', comicId).eq('page', page).maybeSingle(), 3000);
-    if (error) throw error;
-    const u = unpack(data);
+    const ask = (table, cols) => sb().from(table).select(cols).eq('comic_id', comicId).eq('page', page).maybeSingle();
+    const [mine, shared] = await withTimeout(Promise.all([ask('comic_bubbles_user', 'boxes'), ask('comic_bubbles', 'boxes, edited')]), 3000);
+    if (mine.error && !noTable(mine.error)) throw mine.error;
+    if (shared.error) throw shared.error;
+    answered = true;
+    const u = unpack(mine.data ? { ...mine.data, edited: true } : shared.data);
     if (u && !stale(u)) return use(u);
   } catch { /* offline: usa os guardados com a HQ ou detecta no aparelho */
     const u = unpack(kept);
@@ -129,18 +134,18 @@ export async function getBubbles(comicId, page, getBlob, rtl) {
   const out = { boxes: res.boxes, panels: res.panels, edited: false, rtl, engine: res.engine };
   mem.set(key, out);
   // só guarda no banco o resultado da IA: o da reserva é refeito quando ela voltar
-  if (res.engine >= DETECT_VERSION) save(comicId, page, out).catch(() => {});
+  if (answered && res.engine >= DETECT_VERSION) pushShared(comicId, page, packed(out));
   return out;
 }
 
 // Detecta de novo sem guardar: quem edita pode cancelar e ficar com a ordem que já tinha
 export const redetect = async (getBlob, rtl) => detectOnBlob(await getBlob(), rtl);
 
-// Guarda os balões na ordem em que vieram: é a ordem que a pessoa arrumou
+// Guarda os balões na ordem em que vieram: é a ordem que a pessoa arrumou, e vale só para a conta dela
 export async function saveEdited(comicId, page, data, rtl) {
   const out = { ...data, edited: true, rtl };
   mem.set(`${comicId}:${page}`, out);
-  if (!(await save(comicId, page, out))) {
+  if (!(await pushMine(comicId, page, packed(out)))) {
     // sem conexão: fica no aparelho e vai quando a internet voltar
     await saveLocal(comicId, page, { boxes: packed(out), edited: true, pending: true });
     await setMisc(PENDING, [...new Set([...(await pendingList()), `${comicId}:${page}`])]);
@@ -152,15 +157,18 @@ export async function saveEdited(comicId, page, data, rtl) {
 }
 
 const packed = (d) => ({ v: DETECT_VERSION, engine: d.engine, boxes: d.boxes, panels: d.panels, rtl: d.rtl });
-const save = (comicId, page, d) => push(comicId, page, packed(d), !!d.edited);
+// a tabela das mudanças de cada conta ainda não existe no banco
+const noTable = (e) => e?.code === 'PGRST205';
+
+const pushMine = (comicId, page, boxes) => push('comic_bubbles_user', { comic_id: comicId, page, boxes }, 'user_id,comic_id,page');
+// só o dono da HQ consegue gravar aqui; para os outros o banco recusa e a detecção fica no aparelho
+const pushShared = (comicId, page, boxes) => push('comic_bubbles', { comic_id: comicId, page, boxes, edited: false }, 'comic_id,page');
 
 // false: não chegou ao servidor, vale tentar depois. Uma recusa do banco não se repete.
-async function push(comicId, page, boxes, edited) {
+async function push(table, row, onConflict) {
   if (!isOnline()) return false;
   try {
-    const { error } = await withTimeout(sb().from('comic_bubbles').upsert({
-      comic_id: comicId, page, boxes, edited, updated_at: new Date().toISOString(),
-    }), 8000);
+    const { error } = await withTimeout(sb().from(table).upsert({ ...row, updated_at: new Date().toISOString() }, { onConflict }), 8000);
     return !error || /^(22|23|42)/.test(error.code || '');
   } catch { return false; }
 }
