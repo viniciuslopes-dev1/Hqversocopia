@@ -10,7 +10,6 @@
     "test:integration": "node --test tests/integration/*.test.js"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.25.0",
     "@fontsource/dela-gothic-one": "^6.0.0",
     "@supabase/supabase-js": "^2.120.1",
     "fflate": "^0.8.4",

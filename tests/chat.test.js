@@ -31,10 +31,10 @@ test('o servidor recusa pedido vazio ou exagerado e corta a conversa antiga', ()
   assert.throws(() => readBody({ question: 'oi', catalog: [] }), /inválido/);
   assert.throws(() => readBody({ question: 'oi', catalog: ['x'.repeat(401)] }), /inválido/);
   const history = Array.from({ length: 11 }, (_, i) => ({ role: i % 2 ? 'assistant' : 'user', text: 'm' + i }));
-  const { messages } = readBody({ question: ' oi ', catalog: ['[1] Thor'], history });
-  assert.equal(messages[0].role, 'user');
-  assert.equal(messages.length, 8);
-  assert.deepEqual(messages.at(-1), { role: 'user', content: 'oi' });
+  const { contents } = readBody({ question: ' oi ', catalog: ['[1] Thor'], history });
+  assert.equal(contents[0].role, 'user');
+  assert.equal(contents.length, 8);
+  assert.deepEqual(contents.at(-1), { role: 'user', parts: [{ text: 'oi' }] });
 });
 
 test('limite por pessoa', () => {

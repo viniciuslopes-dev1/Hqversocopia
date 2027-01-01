@@ -1,12 +1,11 @@
-// Chat de sugestões de leitura (roda na Vercel). Fala com a IA pelo AI Gateway, que reconhece o próprio
-// projeto: não existe chave para guardar. Quem não entrou no app, ou não tem acesso à estante, não passa.
-import Anthropic from '@anthropic-ai/sdk';
-
+// Chat de sugestões de leitura (roda na Vercel). Fala com o Gemini, do Google, no plano grátis. A chave fica só
+// na Vercel (GEMINI_API_KEY). Quem não entrou no app, ou não tem acesso à estante, não passa.
 export const config = { maxDuration: 60 };
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL || 'https://qilzvabibnfhjeidwgim.supabase.co';
 const SUPABASE_KEY = process.env.VITE_SUPABASE_ANON_KEY || 'sb_publishable_3Ww9im_wSZbJIm0eq2C4lA_GNnzNNtF'; // pública, a mesma do site
-const MODEL = process.env.SUGESTOES_MODELO || 'anthropic/claude-haiku-5.5';
+const MODEL = process.env.SUGESTOES_MODELO || 'gemini-3.5-flash-lite';
+const GOOGLE = process.env.SUGESTOES_URL || 'https://generativelanguage.googleapis.com';
 const ORIGINS = ['https://hqverso.vercel.app', 'https://viniciuslopes-dev1.github.io', 'http://localhost:5173', 'http://localhost:4173'];
 const MAX = { question: 500, turns: 8, turn: 2000, lines: 2000, line: 400, catalog: 150_000 };
 const LIMIT = { hits: 20, ms: 10 * 60_000 };
@@ -37,9 +36,9 @@ export function readBody(body) {
   const catalog = lines.join('\n');
   if (catalog.length > MAX.catalog) throw new Refused('Pedido inválido.', 400);
   const history = (Array.isArray(body.history) ? body.history : []).slice(-MAX.turns)
-    .map((m) => ({ role: m?.role === 'assistant' ? 'assistant' : 'user', content: text(m?.text, MAX.turn) })).filter((m) => m.content);
-  while (history[0]?.role === 'assistant') history.shift(); // a conversa começa por quem pergunta
-  return { catalog, messages: [...history, { role: 'user', content: question }] };
+    .map((m) => ({ role: m?.role === 'assistant' ? 'model' : 'user', parts: [{ text: text(m?.text, MAX.turn) }] })).filter((m) => m.parts[0].text);
+  while (history[0]?.role === 'model') history.shift(); // a conversa começa por quem pergunta
+  return { catalog, contents: [...history, { role: 'user', parts: [{ text: question }] }] };
 }
 
 // O banco confere o acesso: quem não entrou, foi bloqueado ou é do outro app não enxerga nenhuma HQ
@@ -58,7 +57,7 @@ async function reader(req) {
   return id;
 }
 
-// Freio por pessoa, na memória de cada servidor. O teto de verdade é o crédito do AI Gateway.
+// Freio por pessoa, na memória de cada servidor. O teto de verdade é o limite diário do plano grátis, que é de todos juntos.
 const hits = new Map();
 export function tooMany(id, now = Date.now()) {
   const recent = (hits.get(id) || []).filter((t) => now - t < LIMIT.ms);
@@ -67,34 +66,44 @@ export function tooMany(id, now = Date.now()) {
   return false;
 }
 
+async function gemini(key, body, again = true) {
+  const res = await fetch(`${GOOGLE}/v1beta/models/${MODEL}:generateContent`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify(body), signal: AbortSignal.timeout(25_000),
+  });
+  // servidor cheio: o Google pede para tentar de novo
+  if (res.status >= 500 && again) { await new Promise((r) => setTimeout(r, 1500)); return gemini(key, body, false); }
+  return res;
+}
+
 async function suggest(req) {
   const id = await reader(req);
-  const { catalog, messages } = readBody(await req.json().catch(() => null));
-  if (tooMany(id)) throw new Refused('Muitas perguntas seguidas. Espere alguns minutos e tente de novo.', 429);
+  const { catalog, contents } = readBody(await req.json().catch(() => null));
   const off = () => new Refused('O chat ainda não foi ligado.', 503);
-  const apiKey = req.headers.get('x-vercel-oidc-token') || process.env.VERCEL_OIDC_TOKEN;
-  if (!apiKey) throw off();
-  const client = new Anthropic({ apiKey, baseURL: process.env.SUGESTOES_URL || 'https://ai-gateway.vercel.sh', timeout: 25_000, maxRetries: 1 });
-  let reply;
+  const key = process.env.GEMINI_API_KEY?.trim();
+  if (!key) throw off();
+  if (tooMany(id)) throw new Refused('Muitas perguntas seguidas. Espere alguns minutos e tente de novo.', 429);
+  const down = () => new Refused('A IA não respondeu agora. Tente de novo em instantes.', 502);
+  let res, reply;
   try {
-    reply = await client.messages.create({
-      model: MODEL,
-      max_tokens: 3000,
-      thinking: { type: 'adaptive' },
-      output_config: { effort: 'low' },
-      // a estante se repete a cada pergunta da conversa: guardada, ela custa um décimo
-      system: [{ type: 'text', text: RULES }, { type: 'text', text: 'Estante:\n' + catalog, cache_control: { type: 'ephemeral' } }],
-      messages,
+    res = await gemini(key, {
+      systemInstruction: { parts: [{ text: RULES + '\n\nEstante:\n' + catalog }] },
+      contents,
+      generationConfig: { maxOutputTokens: 2000 },
     });
+    reply = await res.json();
   } catch (e) {
-    console.error('sugestoes', e.status, e.message);
-    if (e instanceof Anthropic.RateLimitError) throw new Refused('Muita gente perguntando agora. Espere um minuto e tente de novo.', 429);
-    // sem cartão cadastrado (403) ou sem crédito (402)
-    if (e instanceof Anthropic.APIError && [401, 402, 403].includes(e.status)) throw off();
-    throw new Refused('A IA não respondeu agora. Tente de novo em instantes.', 502);
+    console.error('sugestoes', e);
+    throw down();
   }
-  const answer = reply.content.filter((b) => b.type === 'text').map((b) => b.text).join('').trim();
-  if (reply.stop_reason === 'refusal' || !answer) throw new Refused('Não consegui responder essa. Tente perguntar de outro jeito.', 422);
+  if (!res.ok) {
+    const { message = '', status = '' } = reply.error || {};
+    console.error('sugestoes', res.status, status, message);
+    if (res.status === 429) throw new Refused(/per ?day/i.test(JSON.stringify(reply.error)) ? 'As perguntas grátis de hoje acabaram. Amanhã tem mais.' : 'Muita gente perguntando agora. Espere um minuto e tente de novo.', 429);
+    if ([401, 403].includes(res.status) || /api key/i.test(message)) throw off(); // chave errada ou apagada
+    throw down();
+  }
+  const answer = (reply.candidates?.[0]?.content?.parts || []).filter((p) => p.text && !p.thought).map((p) => p.text).join('').trim();
+  if (!answer) throw new Refused('Não consegui responder essa. Tente perguntar de outro jeito.', 422);
   return { text: answer };
 }
 

@@ -69,6 +69,7 @@ function Talk({ stories, covers, online, close }) {
       </div>
       <div className="chat-list" role="log" aria-live="polite">
         <p className="chat-msg">Me conta o que você quer ler, e eu procuro na sua estante.</p>
+        <p className="chat-note">As perguntas e a lista da estante, com o que você já leu, vão para a IA do Google, que pode usá-las para melhorar os produtos dela. Não escreva dados pessoais.</p>
         {list.map((m, i) => (
           <div key={i} className="chat-turn" ref={i === mark ? last : null}>
             <p className={'chat-msg' + (m.role === 'user' ? ' mine' : '')}>{m.text}</p>
