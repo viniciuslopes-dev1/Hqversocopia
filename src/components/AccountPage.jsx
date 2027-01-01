@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { authMessage, changePassword, confirmEmailChange, deleteAccount, exportData, requestEmailChange, signOut, usage, MIN_PASSWORD } from '../lib/account.js';
+import { authMessage, changePassword, confirmEmailChange, deleteAccount, exportData, needsCurrentPassword, requestEmailChange, signOut, usage, MIN_PASSWORD } from '../lib/account.js';
+import { IS_COPY } from '../lib/appId.js';
 import { sb } from '../lib/supabase.js';
 import { formatBytes } from '../lib/meta.js';
 import { saveFile } from '../lib/saveFile.js';
@@ -40,9 +41,9 @@ function useAction() {
   return { busy, run, note: msg && <p className={msg.ok ? 'ok' : 'err'} role="status">{msg.text}</p> };
 }
 
-function Password({ label, value, onChange, fresh }) {
+function Password({ label, value, onChange, fresh, visible }) {
   return (
-    <input className="field" type="password" aria-label={label} placeholder={fresh ? `${label} (mínimo de ${MIN_PASSWORD} caracteres)` : label}
+    <input className="field" type={visible ? 'text' : 'password'} autoCapitalize="none" autoCorrect="off" spellCheck={false} aria-label={label} placeholder={fresh ? `${label} (mínimo de ${MIN_PASSWORD} caracteres)` : label}
       autoComplete={fresh ? 'new-password' : 'current-password'} minLength={fresh ? MIN_PASSWORD : undefined}
       value={value} onChange={(e) => onChange(e.target.value)} required />
   );
@@ -116,23 +117,34 @@ function EmailSection({ email }) {
   );
 }
 
+// Na cópia pessoal a troca pede só a senha nova. No app à venda, pede também a atual.
 function PasswordSection({ email }) {
   const [open, setOpen] = useState(false);
+  const [askCurrent, setAskCurrent] = useState(!IS_COPY);
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
+  const [visible, setVisible] = useState(false);
   const { busy, run, note } = useAction();
+  const close = () => { setOpen(false); setCurrent(''); setNext(''); setVisible(false); };
   const submit = async (e) => {
     e.preventDefault();
-    if (await run(() => changePassword(email, current, next), 'Senha trocada. Os outros aparelhos vão pedir a senha nova.')) { setOpen(false); setCurrent(''); setNext(''); }
+    const ok = await run(async () => {
+      try { await changePassword(email, askCurrent ? current : '', next); }
+      catch (e2) { if (needsCurrentPassword(e2)) setAskCurrent(true); throw e2; }
+    }, 'Senha trocada. Os outros aparelhos vão pedir a senha nova.');
+    if (ok) close();
   };
   return (
     <section className="card-box">
       <h3>Senha</h3>
       {!open ? <button className="btn block" onClick={() => setOpen(true)}>Trocar senha</button> : (
         <form onSubmit={submit}>
-          <Password label="Senha atual" value={current} onChange={setCurrent} />
-          <Password label="Senha nova" value={next} onChange={setNext} fresh />
-          <Buttons busy={busy} label="Salvar senha" onCancel={() => setOpen(false)} />
+          {/* diz ao gerenciador de senhas de qual conta é a senha nova */}
+          <input type="text" name="username" autoComplete="username" value={email} readOnly hidden />
+          {askCurrent && <Password label="Senha atual" value={current} onChange={setCurrent} />}
+          <Password label="Senha nova" value={next} onChange={setNext} fresh visible={visible} />
+          <label className="check"><input type="checkbox" checked={visible} onChange={(e) => setVisible(e.target.checked)} /> Mostrar a senha nova</label>
+          <Buttons busy={busy} label="Salvar senha" onCancel={close} />
         </form>
       )}
       {note}
