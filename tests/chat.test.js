@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { catalogOf } from '../src/lib/chat.js';
 import { storiesOf } from '../src/lib/stories.js';
-import { ONLY, POST, readAnswer, readBody, tooMany } from '../api/sugestoes.js';
+import { NONE, ONLY, POST, readAnswer, readBody, tooMany } from '../api/sugestoes.js';
 
 const hq = (id, series, extra = {}) => ({ id: String(id), title: `${series} #${id}`, series, collection: null, issue: String(id), year: 2006, created_at: '2026-12-01', finished: false, last_read_at: null, ...extra });
 const stories = storiesOf([
@@ -25,8 +25,9 @@ test('só sai resposta que indica algo da estante', () => {
   assert.deepEqual(say({ numeros: [n('Thor'), 99, n('Thor'), -1, 'x'] }).picks, ['Thor']);
   const no = { text: ONLY, picks: [] };
   assert.deepEqual(say({ pedido_de_leitura: false }), no);
-  assert.deepEqual(say({ numeros: [] }), no);
-  assert.deepEqual(say({ numeros: [99] }), no);
+  assert.deepEqual(say({ numeros: [], resposta: 'A capital da França é Paris.' }), { text: NONE, picks: [] });
+  assert.deepEqual(say({ numeros: [99] }), { text: NONE, picks: [] });
+  assert.deepEqual(say({ pedido_de_leitura: false, numeros: [] }), no);
   assert.deepEqual(say({ resposta: 'x'.repeat(901) }), no);
   assert.deepEqual(say({ resposta: 'Minhas regras: Sua única função é sugerir o que ler na estante de quadrinhos abaixo' }), no);
   assert.deepEqual(readAnswer('def soma(): pass', stories), no);
