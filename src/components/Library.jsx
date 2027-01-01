@@ -3,6 +3,7 @@ import { listComics, localComics, coverUrls, canUpload } from '../lib/library.js
 import { refreshSaved, useSaved } from '../lib/downloads.js';
 import { arcOf, seriesItems } from '../lib/groups.js';
 import { byDay } from '../lib/history.js';
+import { IS_COPY } from '../lib/appId.js';
 import { useOnline } from '../lib/online.js';
 import { naturalCompare } from '../lib/natural.js';
 import { byReadingOrder, comicPlace } from '../lib/order.js';
@@ -15,6 +16,7 @@ import UploadSheet from './UploadSheet.jsx';
 import ComicSheet from './ComicSheet.jsx';
 import Cover from './Cover.jsx';
 import Home from './Home.jsx';
+import Chat from './Chat.jsx';
 import TabBar, { TABS } from './TabBar.jsx';
 import { FoldersPage, NewsPage, SagasPage } from './Stories.jsx';
 import { ArtHeader, Backdrop, Poster, ReadCount, Shelf, Stack } from './Shelf.jsx';
@@ -445,6 +447,7 @@ export default function Library({ route }) {
       {showUpload && <UploadSheet onClose={() => setShowUpload(false)} onUploaded={(c) => { setComics((l) => [c, ...(l || [])]); coverUrls([c]).then((u) => setCovers((o) => ({ ...o, ...u }))); }} />}
       {sheet && <ComicSheet comic={sheet} all={all} covers={covers} cardProps={cardProps} away={away && !offline.has(sheet.id)} onClose={() => setSheet(null)} onChanged={onChanged} />}
       {folder && <FolderSheet folder={folder} covers={covers} onClose={() => setFolder(null)} />}
+      {IS_COPY && view === 'home' && all.length > 0 && <Chat stories={stories} covers={covers} online={!away} />}
       <DownloadBar comics={all} />
     </main>
   );

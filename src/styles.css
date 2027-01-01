@@ -323,6 +323,37 @@ img { display: block; }
 .upload-list li.done .up-step { color: var(--ok); }
 .upload-list li.error .up-step { color: var(--danger); }
 
+/* chat de sugestões: botão flutuante do início e janelinha */
+.chat-fab { position: fixed; z-index: 24; right: calc(16px + var(--safe-r)); bottom: calc(94px + var(--safe-b)); width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--accent-ink); box-shadow: 3px 3px 0 var(--ink); transition: transform .08s ease, box-shadow .08s ease; }
+.chat-fab:active { transform: translate(3px, 3px); box-shadow: 0 0 0 var(--ink); }
+.library:has(.dl-bar) .chat-fab { bottom: calc(176px + var(--safe-b)); }
+.sheet-backdrop:has(.chat-sheet) { padding-bottom: var(--kb, 0px); }
+.chat-sheet { padding-bottom: 0; max-height: min(88vh, calc(var(--room, 100vh) - 12px)); }
+.chat { display: flex; flex-direction: column; min-height: min(440px, calc(var(--room, 100vh) - 60px)); }
+.chat-list { flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 8px 0 14px; }
+.chat-turn { display: flex; flex-direction: column; gap: 8px; scroll-margin-top: 8px; }
+.chat-msg { align-self: flex-start; max-width: 88%; margin: 0; padding: 10px 14px; border-radius: 16px 16px 16px 4px; background: var(--card); white-space: pre-wrap; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
+.chat-msg.mine { align-self: flex-end; border-radius: 16px 16px 4px 16px; background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.chat-pick { display: flex; align-items: center; gap: 12px; width: 88%; padding: 8px; border-radius: 12px; border: 1px solid var(--line); text-align: left; }
+.chat-pick:active { background: var(--card); }
+.chat-pick .cover { flex: none; width: 46px; }
+.chat-wait { display: flex; gap: 5px; padding: 16px 14px; }
+.chat-wait i { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); animation: chat-dot 1s ease-in-out infinite alternate; }
+.chat-wait i:nth-child(2) { animation-delay: .2s; }
+.chat-wait i:nth-child(3) { animation-delay: .4s; }
+@keyframes chat-dot { from { opacity: .25; } }
+.chat-ideas { display: flex; flex-wrap: wrap; gap: 8px; padding-bottom: 12px; }
+.chat-ideas button { min-height: 40px; padding: 8px 14px; border-radius: 20px; border: 1px solid var(--line); font-size: 14px; font-weight: 600; text-align: left; }
+.chat-form { position: sticky; bottom: 0; margin: 0 -18px; padding: 10px 18px calc(14px + var(--safe-b)); background: var(--bg2); border-top: 1px solid var(--line); }
+.chat-form p { margin: 0 0 8px; }
+.chat-form > div { display: flex; align-items: center; gap: 8px; }
+.chat-form .field { flex: 1; min-width: 0; margin: 0; font-size: 16px; }
+@media (min-width: 900px) { .chat-fab { right: 24px; bottom: 24px; } .library:has(.dl-bar) .chat-fab { bottom: 96px; } }
+@media (min-width: 700px) {
+  .sheet-backdrop:has(.chat-sheet) { justify-content: flex-end; padding: 0 24px 24px; }
+  .chat-sheet { max-width: 400px; max-height: min(640px, calc(100vh - 48px)); border-radius: 22px; border-bottom: 1px solid var(--line); }
+}
+
 /* como baixar o app */
 .install-sheet h2 { margin: 10px 0 4px; font-family: var(--display); font-weight: 400; font-size: 21px; line-height: 1.2; }
 .install-sheet p { margin: 0; }
