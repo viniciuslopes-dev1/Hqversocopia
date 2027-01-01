@@ -291,10 +291,7 @@ img { display: block; }
   .card:hover .cover, .poster:hover, .stack:hover .cover:first-child { outline: 3px solid var(--accent); outline-offset: -3px; }
   .more:hover { text-decoration: underline; }
 }
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
-  .spinner { animation-duration: 1.6s !important; }
-}
+/* de propósito não há regra de prefers-reduced-motion: as animações são as do app, mesmo com os efeitos do celular limitados */
 
 /* ---------- folhas (bottom sheets) ---------- */
 .sheet-backdrop { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.55); display: flex; align-items: flex-end; justify-content: center; animation: fade .2s ease; }
