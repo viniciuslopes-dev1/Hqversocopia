@@ -462,6 +462,7 @@ export default function Reader({ comicId }) {
   useEffect(() => {
     const onKey = (e) => {
       const L = live.current;
+      if (L.editing) return; // no editor, as setas não viram a página
       const step = L.bubbleOn ? L.bubbleStep : L.guided ? L.panelStep : L.turn;
       if (e.key === 'ArrowRight' || e.key === ' ') step(L.rtl ? -1 : 1);
       else if (e.key === 'ArrowLeft') step(L.rtl ? 1 : -1);
@@ -511,7 +512,7 @@ export default function Reader({ comicId }) {
   useEffect(() => { if (!panelOn) setZoom({ s: 1, x: 0, y: 0 }); }, [panelOn]);
 
   // valores atuais para os gestos (handlers leem daqui)
-  live.current = { page, count, settings, mode, rtl, zoom, bubbleOn, guided, turn, bubbleStep, panelStep, ui, bubbles, peek, imgRect, curl };
+  live.current = { page, count, settings, mode, rtl, zoom, bubbleOn, guided, turn, bubbleStep, panelStep, ui, bubbles, peek, imgRect, curl, editing };
 
   // ---------- render ----------
   const bg = { black: '#000', gray: '#1d1d22', white: '#f4f4f4' }[settings.background];
@@ -630,7 +631,7 @@ export default function Reader({ comicId }) {
           <strong>{title}</strong>
           {place && <small>{place}</small>}
         </div>
-        {bubbleOn && editable && <button className="icon-btn" onClick={() => setEditing(true)} aria-label="Editar balões"><IconEdit /></button>}
+        {bubbleOn && editable && <button className="icon-btn" disabled={bubbleBusy || bubbles?.page !== page} onClick={() => setEditing(true)} aria-label="Editar balões"><IconEdit /></button>}
         <button className={'icon-btn' + (panelOn ? ' active' : '')} onClick={() => setSettings({ panelMode: !panelOn, bubbleMode: false })} aria-label="Ler quadro a quadro" aria-pressed={panelOn}><IconPanels /></button>
         <button className={'icon-btn' + (bubbleOn ? ' active' : '')} onClick={() => setSettings({ bubbleMode: !bubbleOn, panelMode: false })} aria-label="Modo balão a balão" aria-pressed={bubbleOn}><IconBubble /></button>
         <button className="icon-btn" onClick={() => setPanel('settings')} aria-label="Ajustes de leitura"><IconSliders /></button>
@@ -675,6 +676,7 @@ export default function Reader({ comicId }) {
           src={urls[page]}
           data={bubbles?.page === page ? bubbles : { boxes: [], panels: [] }}
           rtl={rtl}
+          together={together}
           getBlob={() => book.getPageBlob(page)}
           onClose={(updated) => { setEditing(false); if (updated) { setBubbles({ page, ...updated }); setBIdx(settings.bubbleShowPageFirst ? -1 : 0); } }}
         />

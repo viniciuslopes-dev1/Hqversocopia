@@ -133,23 +133,20 @@ export async function getBubbles(comicId, page, getBlob, rtl) {
   return out;
 }
 
-export async function redetect(comicId, page, getBlob, rtl) {
-  mem.delete(`${comicId}:${page}`);
-  const res = await detectOnBlob(await getBlob(), rtl);
-  const out = { boxes: res.boxes, panels: res.panels, edited: false, rtl, engine: res.engine };
-  mem.set(`${comicId}:${page}`, out);
-  if (res.engine >= DETECT_VERSION) await save(comicId, page, out);
-  return out;
-}
+// Detecta de novo sem guardar: quem edita pode cancelar e ficar com a ordem que já tinha
+export const redetect = async (getBlob, rtl) => detectOnBlob(await getBlob(), rtl);
 
+// Guarda os balões na ordem em que vieram: é a ordem que a pessoa arrumou
 export async function saveEdited(comicId, page, data, rtl) {
-  const boxes = orderBoxes(data.boxes, data.panels || [], rtl);
-  const out = { ...data, boxes, edited: true, rtl };
+  const out = { ...data, edited: true, rtl };
   mem.set(`${comicId}:${page}`, out);
   if (!(await save(comicId, page, out))) {
     // sem conexão: fica no aparelho e vai quando a internet voltar
     await saveLocal(comicId, page, { boxes: packed(out), edited: true, pending: true });
     await setMisc(PENDING, [...new Set([...(await pendingList()), `${comicId}:${page}`])]);
+  } else if (await getMisc(localKey(comicId)).catch(() => null)) {
+    // HQ baixada: a cópia do aparelho acompanha, para valer também sem internet
+    await saveLocal(comicId, page, { boxes: packed(out), edited: true }).catch(() => {});
   }
   return out;
 }

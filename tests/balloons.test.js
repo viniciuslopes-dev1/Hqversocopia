@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { dbBoxes, groupLines, balloonsFromLines } from '../src/lib/balloons.js';
-import { bubbleSteps, keepChainsTogether } from '../src/lib/readingOrder.js';
+import { bubbleSteps, insertBox, keepChainsTogether, moveItem } from '../src/lib/readingOrder.js';
 
 // ---------- página sintética ----------
 function page(W, H, bg = [90, 110, 140]) {
@@ -156,4 +156,15 @@ test('linha comprida da arte encostada no balão não vira rabicho', () => {
   for (let x = 285; x < 398; x++) for (let y = 126; y < 134; y++) set(p, x, y, (y === 126 || y === 127 || y === 132 || y === 133) ? [10, 10, 10] : [250, 250, 250]);
   const [b] = balloonsFromLines(p.px, p.W, p.H, text(p, 150, 110, 3, 100));
   assert.ok(!inside(b.s, p.W, p.H, 340, 130), 'a faixa fica fora');
+});
+
+test('ordem arrumada à mão: mover muda só a fila, e balão novo não desfaz o que foi arrumado', () => {
+  const [a, b, c] = [0.1, 0.4, 0.7].map((y) => ({ x: 0.1, y, w: 0.2, h: 0.1 }));
+  assert.deepEqual(moveItem(['a', 'b', 'c'], 2, 0), ['c', 'a', 'b']);
+  assert.deepEqual(moveItem(['a', 'b', 'c'], 0, 1), ['b', 'a', 'c']);
+  const hand = [c, a, b];
+  const fresh = { x: 0.1, y: 0.25, w: 0.2, h: 0.1 }; // na página, fica entre a e b
+  assert.deepEqual(insertBox(hand, fresh, [], false), [c, a, fresh, b]);
+  const top = { x: 0.1, y: 0, w: 0.2, h: 0.05 };
+  assert.deepEqual(insertBox(hand, top, [], false), [top, c, a, b]);
 });
