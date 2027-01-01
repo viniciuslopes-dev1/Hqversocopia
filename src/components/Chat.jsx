@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { go } from '../App.jsx';
-import { ask, catalogOf, MAX_QUESTION, readReply } from '../lib/chat.js';
+import { ask, MAX_QUESTION } from '../lib/chat.js';
 import { storyPath } from '../lib/stories.js';
 import { sb } from '../lib/supabase.js';
 import Cover from './Cover.jsx';
@@ -49,9 +49,9 @@ function Talk({ stories, covers, online, close }) {
     const before = list, asked = [...before, { role: 'user', text: question }];
     setList(asked); setDraft(''); setError(null); setBusy(true);
     try {
-      const raw = await ask(sb(), { question, history: before.map(({ role, text }) => ({ role, text })), catalog: catalogOf(stories) });
-      const { text, picks } = readReply(raw, stories);
-      saved = [...asked, { role: 'assistant', text, picks: picks.map((s) => s.name) }];
+      const turns = before.flatMap((m, i) => (m.role === 'user' ? [{ question: m.text, picks: before[i + 1]?.picks }] : []));
+      const { text, picks } = await ask(sb(), { question, before: turns });
+      saved = [...asked, { role: 'assistant', text, picks }];
       if (alive.current) setList(saved);
     } catch (e) {
       if (alive.current) { setList(before); setDraft(question); setError(e.message); } // a pergunta volta para o campo
@@ -69,7 +69,6 @@ function Talk({ stories, covers, online, close }) {
       </div>
       <div className="chat-list" role="log" aria-live="polite">
         <p className="chat-msg">Me conta o que você quer ler, e eu procuro na sua estante.</p>
-        <p className="chat-note">As perguntas e a lista da estante, com o que você já leu, vão para a IA do Google, que pode usá-las para melhorar os produtos dela. Não escreva dados pessoais.</p>
         {list.map((m, i) => (
           <div key={i} className="chat-turn" ref={i === mark ? last : null}>
             <p className={'chat-msg' + (m.role === 'user' ? ' mine' : '')}>{m.text}</p>

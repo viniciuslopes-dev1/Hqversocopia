@@ -447,7 +447,7 @@ export default function Library({ route }) {
       {showUpload && <UploadSheet onClose={() => setShowUpload(false)} onUploaded={(c) => { setComics((l) => [c, ...(l || [])]); coverUrls([c]).then((u) => setCovers((o) => ({ ...o, ...u }))); }} />}
       {sheet && <ComicSheet comic={sheet} all={all} covers={covers} cardProps={cardProps} away={away && !offline.has(sheet.id)} onClose={() => setSheet(null)} onChanged={onChanged} />}
       {folder && <FolderSheet folder={folder} covers={covers} onClose={() => setFolder(null)} />}
-      {IS_COPY && view === 'home' && all.length > 0 && <Chat stories={stories} covers={covers} online={!away} />}
+      {IS_COPY && canAdd && view === 'home' && all.length > 0 && <Chat stories={stories} covers={covers} online={!away} />}
       <DownloadBar comics={all} />
     </main>
   );

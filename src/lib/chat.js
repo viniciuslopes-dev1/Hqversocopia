@@ -1,7 +1,7 @@
-// Chat de sugestões: o acervo vira uma lista numerada, a IA responde citando os números e aqui eles
-// voltam a ser sagas e séries. Assim ela só consegue indicar o que existe na estante.
+// Chat de sugestões: o acervo vira uma lista numerada, a IA responde com os números e o
+// servidor (api/sugestoes.js) os troca pelos nomes. Assim ela só consegue indicar o que existe na estante.
 const PHASES = 160; // letras para os nomes das fases, em cada linha
-export const MAX_QUESTION = 500;
+export const MAX_QUESTION = 300;
 
 // Uma linha por saga ou série. O número é a posição em "stories".
 export function catalogOf(stories) {
@@ -14,35 +14,22 @@ export function catalogOf(stories) {
     if (phases.length > PHASES) phases = phases.slice(0, PHASES).replace(/,[^,]*$/, '') + '…';
     return [`[${i + 1}] ${s.name}`, s.saga ? 'saga' : 'série', s.publisher, `${total} ${total === 1 ? 'HQ' : 'HQs'}`,
       years.length ? (from === to ? `${from}` : `${from} a ${to}`) : null, state, phases && 'fases: ' + phases]
-      .filter(Boolean).join(' | ').replace(/\s+/g, ' ').slice(0, 390); // o servidor aceita até 400
+      .filter(Boolean).join(' | ').replace(/\s+/g, ' ').slice(0, 390);
   });
-}
-
-// { text, picks }: a resposta sem os números e as sagas e séries citadas, sem repetir
-export function readReply(raw, stories) {
-  const picks = [];
-  const text = raw.replace(/\s*\[(\d+(?:\s*,\s*\d+)*)\]/g, (_, list) => {
-    for (const n of list.split(',')) {
-      const s = stories[Number(n) - 1];
-      if (s && !picks.includes(s)) picks.push(s);
-    }
-    return '';
-  }).replace(/\*\*|^#+\s*/gm, '').trim();
-  return { text, picks };
 }
 
 // Só a Vercel tem a parte que fala com a IA; o GitHub Pages chama o endereço dela
 const API = () => (location.hostname.endsWith('.vercel.app') ? '' : 'https://hqverso.vercel.app') + '/api/sugestoes';
 
-export async function ask(client, { question, history, catalog }) {
+export async function ask(client, { question, before }) {
   const { data } = await client.auth.getSession();
   const res = await fetch(API(), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (data.session?.access_token || '') },
-    body: JSON.stringify({ question, history, catalog }),
+    body: JSON.stringify({ question, before }),
   }).catch(() => null);
   const body = await res?.json().catch(() => null);
   if (!res || !body) throw new Error('Não consegui falar com o servidor. Confira sua internet e tente de novo.');
   if (!res.ok) throw new Error(body.error || 'Algo deu errado. Tente de novo.');
-  return body.text;
+  return body; // { text, picks: nomes de sagas e séries }
 }
