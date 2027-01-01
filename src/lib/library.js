@@ -267,7 +267,12 @@ export async function dropPartial(id) {
 async function keepExtras(comic) {
   const cover = async () => keepCover((await coverUrls([comic]))[comic.id]);
   const bubbles = async () => {
-    const rows = checked(await sb().from('comic_bubbles').select('page, boxes, edited').eq('comic_id', comic.id));
+    const [shared, own] = await Promise.all([
+      sb().from('comic_bubbles').select('page, boxes, edited').eq('comic_id', comic.id).then(checked),
+      // sem resposta, a HQ baixa só com os balões de todos
+      sb().from('comic_bubbles_user').select('page, boxes').eq('comic_id', comic.id).then((r) => r.data || []),
+    ]);
+    const rows = [...shared, ...own.map((r) => ({ ...r, edited: true }))]; // os da própria conta por cima
     const mine = (await getMisc('baloes:' + comic.id)) || {};
     const pages = Object.fromEntries(rows.map((r) => [r.page, { boxes: r.boxes, edited: r.edited }]));
     for (const [p, r] of Object.entries(mine)) if (r.pending) pages[p] = r;

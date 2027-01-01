@@ -163,6 +163,15 @@ test('catálogo: todas as contas leem, só administrador altera', async () => {
   assert.deepEqual(ok(await B.c.from('comics').delete().eq('id', HQ_DONO).select()), []);
   assert.ok((await B.c.from('comic_bubbles').insert({ comic_id: HQ_DONO, page: 9, boxes: [] })).error);
   assert.deepEqual(ok(await B.c.from('comic_bubbles').delete().eq('comic_id', HQ_DONO).select()), []);
+  // mas arruma os próprios balões, que só ela vê
+  const own = { onConflict: 'user_id,comic_id,page' };
+  ok(await B.c.from('comic_bubbles_user').upsert({ comic_id: HQ_DONO, page: 0, boxes: [{ x: 2 }] }, own));
+  ok(await B.c.from('comic_bubbles_user').upsert({ comic_id: HQ_DONO, page: 0, boxes: [{ x: 3 }] }, own));
+  assert.deepEqual(ok(await B.c.from('comic_bubbles_user').select('boxes')), [{ boxes: [{ x: 3 }] }]);
+  for (const c of [A.c, dono]) assert.deepEqual(ok(await c.from('comic_bubbles_user').select('page')), []);
+  assert.ok((await A.c.from('comic_bubbles_user').insert({ user_id: B.id, comic_id: HQ_DONO, page: 1, boxes: [] })).error);
+  assert.ok((await B.c.from('comic_bubbles_user').insert({ comic_id: hqA.id, page: 0, boxes: [] })).error, 'HQ que não enxerga');
+  assert.deepEqual(ok(await B.c.from('comic_bubbles').select('boxes').eq('comic_id', HQ_DONO)), [{ boxes: [{ x: 1 }] }]);
   ok(await B.c.storage.from('comics').remove([`${DONO}/${HQ_DONO}/cover.jpg`]));
   ok(await B.c.storage.from('comics').createSignedUrl(`${DONO}/${HQ_DONO}/cover.jpg`, 60));
   // nem publica as próprias HQs ou se promove
